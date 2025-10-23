@@ -1,0 +1,169 @@
+
+============================================================
+POKER AI TRAINING - DDP MODE (2 GPUs)
+============================================================
+sg011:1374538:1374538 [0] NCCL INFO NCCL_SOCKET_IFNAME set by environment to ^lo,docker
+sg011:1374538:1374538 [0] NCCL INFO Bootstrap : Using wwnic:10.139.126.11<0>
+sg011:1374538:1374538 [0] NCCL INFO NET/Plugin: No plugin found (libnccl-net.so)
+sg011:1374538:1374538 [0] NCCL INFO NET/Plugin: Plugin load returned 2 : libnccl-net.so: cannot open shared object file: No such file or directory : when loading libnccl-net.so
+sg011:1374538:1374538 [0] NCCL INFO NET/Plugin: Using internal network plugin.
+sg011:1374538:1374538 [0] NCCL INFO cudaDriverVersion 13000
+NCCL version 2.21.5+cuda12.4
+🖥️  Using 2 GPUs: cuda:0 and cuda:1
+🎮 GPU 0: NVIDIA A100-SXM4-80GB
+💾 GPU 0 Memory: 85.09 GB
+🎮 GPU 1: NVIDIA A100-SXM4-80GB
+💾 GPU 1 Memory: 85.09 GB
+
+🎰 Starting DDP poker training for 100 iterations...
+📊 Using 2 GPUs with 4 workers per GPU
+
+[Rank 0] Collected 238 experiences
+[Rank 0] Barrier failed: module 'torch.distributed' has no attribute 'get_timeout'
+[Rank 1] Barrier failed: module 'torch.distributed' has no attribute 'get_timeout'
+[Rank 0] Collected 282 experiences
+[Rank 0] Barrier failed: module 'torch.distributed' has no attribute 'get_timeout'
+[Rank 1] Barrier failed: module 'torch.distributed' has no attribute 'get_timeout'
+[Rank 0] Collected 285 experiences
+[Rank 0] Barrier failed: module 'torch.distributed' has no attribute 'get_timeout'
+[Rank 1] Barrier failed: module 'torch.distributed' has no attribute 'get_timeout'
+[Rank 0] Collected 252 experiences
+[Rank 0] Barrier failed: module 'torch.distributed' has no attribute 'get_timeout'
+[Rank 0] Collected 223 experiences
+[Rank 0] Barrier failed: module 'torch.distributed' has no attribute 'get_timeout'
+[Rank 1] Barrier failed: module 'torch.distributed' has no attribute 'get_timeout'
+[Rank 0] Collected 283 experiences
+[Rank 0] Barrier failed: module 'torch.distributed' has no attribute 'get_timeout'
+[Rank 1] Barrier failed: module 'torch.distributed' has no attribute 'get_timeout'
+[Rank 1] Barrier failed: module 'torch.distributed' has no attribute 'get_timeout'
+[Rank 0] Collected 284 experiences
+[Rank 0] Barrier failed: module 'torch.distributed' has no attribute 'get_timeout'
+[Rank 1] Barrier failed: module 'torch.distributed' has no attribute 'get_timeout'
+Traceback (most recent call last):
+  File "/home/pmathu14/EEE_598_Final_Project/Poker_Trainer_DDP.py", line 449, in train_worker
+    trainer.train(num_iterations=100, workers_per_gpu=4)
+  File "/home/pmathu14/EEE_598_Final_Project/Poker_Trainer_DDP.py", line 360, in train
+    self.train_networks(batch_size=2048, num_updates=20)
+  File "/home/pmathu14/EEE_598_Final_Project/Poker_Trainer_DDP.py", line 304, in train_networks
+    self.train_strategy_network_fast(batch)
+  File "/home/pmathu14/EEE_598_Final_Project/Poker_Trainer_DDP.py", line 319, in train_strategy_network_fast
+    action_probs, bet_size_probs = self.strategy_net(game_state_batch)
+  File "/home/pmathu14/python3.10/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1739, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/home/pmathu14/python3.10/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1750, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/home/pmathu14/python3.10/lib/python3.10/site-packages/torch/nn/parallel/distributed.py", line 1639, in forward
+    inputs, kwargs = self._pre_forward(*inputs, **kwargs)
+  File "/home/pmathu14/python3.10/lib/python3.10/site-packages/torch/nn/parallel/distributed.py", line 1528, in _pre_forward
+    if torch.is_grad_enabled() and self.reducer._rebuild_buckets():
+RuntimeError: Expected to have finished reduction in the prior iteration before starting a new one. This error indicates that your module has parameters that were not used in producing loss. You can enable unused parameter detection by passing the keyword argument `find_unused_parameters=True` to `torch.nn.parallel.DistributedDataParallel`, and by 
+making sure all `forward` function outputs participate in calculating loss. 
+If you already have done the above, then the distributed data parallel module wasn't able to locate the output tensors in the return value of your module's `forward` function. Please include the loss function and the structure of the return value of `forward` of your module when reporting this issue (e.g. list, dict, iterable).
+Parameters which did not receive grad for rank 0: bet_size_head.bias, bet_size_head.weight
+Parameter indices which did not receive grad for rank 0: 25 26
+Traceback (most recent call last):
+  File "/home/pmathu14/EEE_598_Final_Project/Poker_Trainer_DDP.py", line 449, in train_worker
+    trainer.train(num_iterations=100, workers_per_gpu=4)
+  File "/home/pmathu14/EEE_598_Final_Project/Poker_Trainer_DDP.py", line 360, in train
+    self.train_networks(batch_size=2048, num_updates=20)
+  File "/home/pmathu14/EEE_598_Final_Project/Poker_Trainer_DDP.py", line 304, in train_networks
+    self.train_strategy_network_fast(batch)
+  File "/home/pmathu14/EEE_598_Final_Project/Poker_Trainer_DDP.py", line 319, in train_strategy_network_fast
+    action_probs, bet_size_probs = self.strategy_net(game_state_batch)
+  File "/home/pmathu14/python3.10/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1739, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+  File "/home/pmathu14/python3.10/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1750, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/home/pmathu14/python3.10/lib/python3.10/site-packages/torch/nn/parallel/distributed.py", line 1639, in forward
+    inputs, kwargs = self._pre_forward(*inputs, **kwargs)
+  File "/home/pmathu14/python3.10/lib/python3.10/site-packages/torch/nn/parallel/distributed.py", line 1528, in _pre_forward
+    if torch.is_grad_enabled() and self.reducer._rebuild_buckets():
+RuntimeError: Expected to have finished reduction in the prior iteration before starting a new one. This error indicates that your module has parameters that were not used in producing loss. You can enable unused parameter detection by passing the keyword argument `find_unused_parameters=True` to `torch.nn.parallel.DistributedDataParallel`, and by 
+making sure all `forward` function outputs participate in calculating loss. 
+If you already have done the above, then the distributed data parallel module wasn't able to locate the output tensors in the return value of your module's `forward` function. Please include the loss function and the structure of the return value of `forward` of your module when reporting this issue (e.g. list, dict, iterable).
+Parameters which did not receive grad for rank 1: bet_size_head.bias, bet_size_head.weight
+Parameter indices which did not receive grad for rank 1: 25 26
+[Rank 0] Collected 250 experiences
+[Rank 0] Barrier failed: module 'torch.distributed' has no attribute 'get_timeout'
+[Rank 0] Fatal error: Expected to have finished reduction in the prior iteration before starting a new one. This error indicates that your module has parameters that were not used in producing loss. You can enable unused parameter detection by passing the keyword argument `find_unused_parameters=True` to `torch.nn.parallel.DistributedDataParallel`, and by 
+making sure all `forward` function outputs participate in calculating loss. 
+If you already have done the above, then the distributed data parallel module wasn't able to locate the output tensors in the return value of your module's `forward` function. Please include the loss function and the structure of the return value of `forward` of your module when reporting this issue (e.g. list, dict, iterable).
+Parameters which did not receive grad for rank 0: bet_size_head.bias, bet_size_head.weight
+Parameter indices which did not receive grad for rank 0: 25 26
+[Rank 1] Barrier failed: module 'torch.distributed' has no attribute 'get_timeout'
+[Rank 1] Fatal error: Expected to have finished reduction in the prior iteration before starting a new one. This error indicates that your module has parameters that were not used in producing loss. You can enable unused parameter detection by passing the keyword argument `find_unused_parameters=True` to `torch.nn.parallel.DistributedDataParallel`, and by 
+making sure all `forward` function outputs participate in calculating loss. 
+If you already have done the above, then the distributed data parallel module wasn't able to locate the output tensors in the return value of your module's `forward` function. Please include the loss function and the structure of the return value of `forward` of your module when reporting this issue (e.g. list, dict, iterable).
+Parameters which did not receive grad for rank 1: bet_size_head.bias, bet_size_head.weight
+Parameter indices which did not receive grad for rank 1: 25 26
+sg011:1374538:1374538 [0] NCCL INFO Comm config Blocking set to 1
+sg011:1374538:1374607 [0] NCCL INFO NCCL_IB_DISABLE set by environment to 1.
+sg011:1374538:1374607 [0] NCCL INFO NCCL_SOCKET_IFNAME set by environment to ^lo,docker
+sg011:1374538:1374607 [0] NCCL INFO NET/Socket : Using [0]wwnic:10.139.126.11<0> [1]ib0:192.168.150.11<0>
+sg011:1374538:1374607 [0] NCCL INFO Using non-device net plugin version 0
+sg011:1374538:1374607 [0] NCCL INFO Using network Socket
+sg011:1374538:1374607 [0] NCCL INFO ncclCommInitRank comm 0x62dfd20 rank 0 nranks 2 cudaDev 0 nvmlDev 0 busId 41000 commId 0x236d8800e6aa5104 - Init START
+sg011:1374538:1374607 [0] NCCL INFO comm 0x62dfd20 rank 0 nRanks 2 nNodes 1 localRanks 2 localRank 0 MNNVL 0
+sg011:1374538:1374607 [0] NCCL INFO Channel 00/08 :    0   1
+sg011:1374538:1374607 [0] NCCL INFO Channel 01/08 :    0   1
+sg011:1374538:1374607 [0] NCCL INFO Channel 02/08 :    0   1
+sg011:1374538:1374607 [0] NCCL INFO Channel 03/08 :    0   1
+sg011:1374538:1374607 [0] NCCL INFO Channel 04/08 :    0   1
+sg011:1374538:1374607 [0] NCCL INFO Channel 05/08 :    0   1
+sg011:1374538:1374607 [0] NCCL INFO Channel 06/08 :    0   1
+sg011:1374538:1374607 [0] NCCL INFO Channel 07/08 :    0   1
+sg011:1374538:1374607 [0] NCCL INFO Trees [0] 1/-1/-1->0->-1 [1] 1/-1/-1->0->-1 [2] -1/-1/-1->0->1 [3] -1/-1/-1->0->1 [4] 1/-1/-1->0->-1 [5] 1/-1/-1->0->-1 [6] -1/-1/-1->0->1 [7] -1/-1/-1->0->1
+sg011:1374538:1374607 [0] NCCL INFO P2P Chunksize set to 524288
+sg011:1374538:1374607 [0] NCCL INFO Channel 00/0 : 0[0] -> 1[1] via P2P/CUMEM/read
+sg011:1374538:1374607 [0] NCCL INFO Channel 01/0 : 0[0] -> 1[1] via P2P/CUMEM/read
+sg011:1374538:1374607 [0] NCCL INFO Channel 02/0 : 0[0] -> 1[1] via P2P/CUMEM/read
+sg011:1374538:1374607 [0] NCCL INFO Channel 03/0 : 0[0] -> 1[1] via P2P/CUMEM/read
+sg011:1374538:1374607 [0] NCCL INFO Channel 04/0 : 0[0] -> 1[1] via P2P/CUMEM/read
+sg011:1374538:1374607 [0] NCCL INFO Channel 05/0 : 0[0] -> 1[1] via P2P/CUMEM/read
+sg011:1374538:1374607 [0] NCCL INFO Channel 06/0 : 0[0] -> 1[1] via P2P/CUMEM/read
+sg011:1374538:1374607 [0] NCCL INFO Channel 07/0 : 0[0] -> 1[1] via P2P/CUMEM/read
+sg011:1374538:1374607 [0] NCCL INFO Connected all rings
+sg011:1374538:1374607 [0] NCCL INFO Connected all trees
+sg011:1374538:1374607 [0] NCCL INFO threadThresholds 8/8/64 | 16/8/64 | 512 | 512
+sg011:1374538:1374607 [0] NCCL INFO 8 coll channels, 8 collnet channels, 0 nvls channels, 8 p2p channels, 8 p2p channels per peer
+sg011:1374538:1374607 [0] NCCL INFO TUNER/Plugin: Plugin load returned 11 : libnccl-net.so: cannot open shared object file: No such file or directory : when loading libnccl-tuner.so
+sg011:1374538:1374607 [0] NCCL INFO TUNER/Plugin: Using internal tuner plugin.
+sg011:1374538:1374607 [0] NCCL INFO ncclCommInitRank comm 0x62dfd20 rank 0 nranks 2 cudaDev 0 nvmlDev 0 busId 41000 commId 0x236d8800e6aa5104 - Init COMPLETE
+sg011:1374539:1374539 [1] NCCL INFO cudaDriverVersion 13000
+sg011:1374539:1374539 [1] NCCL INFO NCCL_SOCKET_IFNAME set by environment to ^lo,docker
+sg011:1374539:1374539 [1] NCCL INFO Bootstrap : Using wwnic:10.139.126.11<0>
+sg011:1374539:1374539 [1] NCCL INFO NET/Plugin: No plugin found (libnccl-net.so)
+sg011:1374539:1374539 [1] NCCL INFO NET/Plugin: Plugin load returned 2 : libnccl-net.so: cannot open shared object file: No such file or directory : when loading libnccl-net.so
+sg011:1374539:1374539 [1] NCCL INFO NET/Plugin: Using internal network plugin.
+sg011:1374539:1374539 [1] NCCL INFO Comm config Blocking set to 1
+sg011:1374539:1374608 [1] NCCL INFO NCCL_IB_DISABLE set by environment to 1.
+sg011:1374539:1374608 [1] NCCL INFO NCCL_SOCKET_IFNAME set by environment to ^lo,docker
+sg011:1374539:1374608 [1] NCCL INFO NET/Socket : Using [0]wwnic:10.139.126.11<0> [1]ib0:192.168.150.11<0>
+sg011:1374539:1374608 [1] NCCL INFO Using non-device net plugin version 0
+sg011:1374539:1374608 [1] NCCL INFO Using network Socket
+sg011:1374539:1374608 [1] NCCL INFO ncclCommInitRank comm 0x62df5c0 rank 1 nranks 2 cudaDev 1 nvmlDev 1 busId 81000 commId 0x236d8800e6aa5104 - Init START
+sg011:1374539:1374608 [1] NCCL INFO comm 0x62df5c0 rank 1 nRanks 2 nNodes 1 localRanks 2 localRank 1 MNNVL 0
+sg011:1374539:1374608 [1] NCCL INFO Trees [0] -1/-1/-1->1->0 [1] -1/-1/-1->1->0 [2] 0/-1/-1->1->-1 [3] 0/-1/-1->1->-1 [4] -1/-1/-1->1->0 [5] -1/-1/-1->1->0 [6] 0/-1/-1->1->-1 [7] 0/-1/-1->1->-1
+sg011:1374539:1374608 [1] NCCL INFO P2P Chunksize set to 524288
+sg011:1374539:1374608 [1] NCCL INFO Channel 00/0 : 1[1] -> 0[0] via P2P/CUMEM/read
+sg011:1374539:1374608 [1] NCCL INFO Channel 01/0 : 1[1] -> 0[0] via P2P/CUMEM/read
+sg011:1374539:1374608 [1] NCCL INFO Channel 02/0 : 1[1] -> 0[0] via P2P/CUMEM/read
+sg011:1374539:1374608 [1] NCCL INFO Channel 03/0 : 1[1] -> 0[0] via P2P/CUMEM/read
+sg011:1374539:1374608 [1] NCCL INFO Channel 04/0 : 1[1] -> 0[0] via P2P/CUMEM/read
+sg011:1374539:1374608 [1] NCCL INFO Channel 05/0 : 1[1] -> 0[0] via P2P/CUMEM/read
+sg011:1374539:1374608 [1] NCCL INFO Channel 06/0 : 1[1] -> 0[0] via P2P/CUMEM/read
+sg011:1374539:1374608 [1] NCCL INFO Channel 07/0 : 1[1] -> 0[0] via P2P/CUMEM/read
+sg011:1374539:1374608 [1] NCCL INFO Connected all rings
+sg011:1374539:1374608 [1] NCCL INFO Connected all trees
+sg011:1374539:1374608 [1] NCCL INFO threadThresholds 8/8/64 | 16/8/64 | 512 | 512
+sg011:1374539:1374608 [1] NCCL INFO 8 coll channels, 8 collnet channels, 0 nvls channels, 8 p2p channels, 8 p2p channels per peer
+sg011:1374539:1374608 [1] NCCL INFO TUNER/Plugin: Plugin load returned 11 : libnccl-net.so: cannot open shared object file: No such file or directory : when loading libnccl-tuner.so
+sg011:1374539:1374608 [1] NCCL INFO TUNER/Plugin: Using internal tuner plugin.
+sg011:1374539:1374608 [1] NCCL INFO ncclCommInitRank comm 0x62df5c0 rank 1 nranks 2 cudaDev 1 nvmlDev 1 busId 81000 commId 0x236d8800e6aa5104 - Init COMPLETE
+[W1021 00:10:38.207315330 ProcessGroupNCCL.cpp:1496] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())
+sg011:1374538:1374611 [0] NCCL INFO [Service thread] Connection closed by localRank 0
+sg011:1374538:1377766 [0] NCCL INFO comm 0x62dfd20 rank 0 nranks 2 cudaDev 0 busId 41000 - Abort COMPLETE
+sg011:1374539:1374612 [1] NCCL INFO [Service thread] Connection closed by localRank 1
+sg011:1374539:1377765 [1] NCCL INFO comm 0x62df5c0 rank 1 nranks 2 cudaDev 1 busId 81000 - Abort COMPLETE
+============================================================
+

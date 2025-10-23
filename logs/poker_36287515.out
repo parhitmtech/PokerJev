@@ -1,0 +1,238 @@
+==========================================
+POKER AI DDP TRAINING
+==========================================
+Job ID: 36287515
+Job Name: poker_ddp
+Node: sg003
+Start Time: Tue Oct 21 16:45:06 MST 2025
+==========================================
+
+Working Directory: /home/pmathu14/EEE_598_Final_Project
+
+Python Information:
+Python 3.10.10
+
+PyTorch Information:
+PyTorch Version: 2.6.0+cu124
+CUDA Available: True
+CUDA Version: 12.4
+Number of GPUs: 2
+GPU 0: NVIDIA A100-SXM4-80GB
+GPU 1: NVIDIA A100-SXM4-80GB
+
+GPU Information:
+index, name, memory.total [MiB], memory.free [MiB]
+0, NVIDIA A100-SXM4-80GB, 81920 MiB, 81153 MiB
+1, NVIDIA A100-SXM4-80GB, 81920 MiB, 81153 MiB
+
+Checking required files...
+✓ Found: main_ddp.py
+✓ Found: Poker_Trainer_DDP.py
+✓ Found: Poker_Strategy_Network.py
+✓ Found: Poker_Value_Network.py
+✓ Found: Poker_Game.py
+✓ Found: Experience_Dataset.py
+✓ Found: Equity_Calculator_GPU.py
+✓ Found: Hand_Evaluator_GPU.py
+✓ Found: Hand_Strength_Evaluator.py
+✓ Found: Game_data_structures.py
+
+==========================================
+Starting DDP Training with 2 GPUs...
+==========================================
+
+
+============================================================
+POKER AI TRAINING - DDP MODE (2 GPUs)
+============================================================
+sg003:1855160:1855160 [0] NCCL INFO NCCL_SOCKET_IFNAME set by environment to ^lo,docker
+sg003:1855160:1855160 [0] NCCL INFO Bootstrap : Using wwnic:10.139.126.3<0>
+sg003:1855160:1855160 [0] NCCL INFO NET/Plugin: No plugin found (libnccl-net.so)
+sg003:1855160:1855160 [0] NCCL INFO NET/Plugin: Plugin load returned 2 : libnccl-net.so: cannot open shared object file: No such file or directory : when loading libnccl-net.so
+sg003:1855160:1855160 [0] NCCL INFO NET/Plugin: Using internal network plugin.
+sg003:1855160:1855160 [0] NCCL INFO cudaDriverVersion 13000
+NCCL version 2.21.5+cuda12.4
+Traceback (most recent call last):
+  File "/home/pmathu14/EEE_598_Final_Project/Poker_Trainer_DDP.py", line 422, in train_worker
+    trainer.train(num_iterations=100, workers_per_gpu=4)
+  File "/home/pmathu14/EEE_598_Final_Project/Poker_Trainer_DDP.py", line 326, in train
+    print(f"📊 Each of {self.world_size} GPUs collecting {num_games} games independently\n")
+NameError: name 'num_games' is not defined
+🖥️  Using 2 GPUs: cuda:0 and cuda:1
+🎮 GPU 0: NVIDIA A100-SXM4-80GB
+💾 GPU 0 Memory: 85.09 GB
+🎮 GPU 1: NVIDIA A100-SXM4-80GB
+💾 GPU 1 Memory: 85.09 GB
+
+🎰 Starting DDP poker training for 100 iterations...
+[Rank 0] Fatal error: name 'num_games' is not defined
+sg003:1855160:1855160 [0] NCCL INFO Comm config Blocking set to 1
+sg003:1855160:1855223 [0] NCCL INFO NCCL_IB_DISABLE set by environment to 1.
+sg003:1855160:1855223 [0] NCCL INFO NCCL_SOCKET_IFNAME set by environment to ^lo,docker
+sg003:1855160:1855223 [0] NCCL INFO NET/Socket : Using [0]wwnic:10.139.126.3<0> [1]ib0:192.168.150.3<0>
+sg003:1855160:1855223 [0] NCCL INFO Using non-device net plugin version 0
+sg003:1855160:1855223 [0] NCCL INFO Using network Socket
+sg003:1855160:1855223 [0] NCCL INFO ncclCommInitRank comm 0x62df6a0 rank 0 nranks 2 cudaDev 0 nvmlDev 0 busId 81000 commId 0x2b68c36ca872e64a - Init START
+sg003:1855160:1855223 [0] NCCL INFO comm 0x62df6a0 rank 0 nRanks 2 nNodes 1 localRanks 2 localRank 0 MNNVL 0
+sg003:1855160:1855223 [0] NCCL INFO Channel 00/08 :    0   1
+sg003:1855160:1855223 [0] NCCL INFO Channel 01/08 :    0   1
+sg003:1855160:1855223 [0] NCCL INFO Channel 02/08 :    0   1
+sg003:1855160:1855223 [0] NCCL INFO Channel 03/08 :    0   1
+sg003:1855160:1855223 [0] NCCL INFO Channel 04/08 :    0   1
+sg003:1855160:1855223 [0] NCCL INFO Channel 05/08 :    0   1
+sg003:1855160:1855223 [0] NCCL INFO Channel 06/08 :    0   1
+sg003:1855160:1855223 [0] NCCL INFO Channel 07/08 :    0   1
+sg003:1855160:1855223 [0] NCCL INFO Trees [0] 1/-1/-1->0->-1 [1] 1/-1/-1->0->-1 [2] -1/-1/-1->0->1 [3] -1/-1/-1->0->1 [4] 1/-1/-1->0->-1 [5] 1/-1/-1->0->-1 [6] -1/-1/-1->0->1 [7] -1/-1/-1->0->1
+sg003:1855160:1855223 [0] NCCL INFO P2P Chunksize set to 524288
+sg003:1855160:1855223 [0] NCCL INFO Channel 00/0 : 0[0] -> 1[1] via P2P/CUMEM/read
+sg003:1855160:1855223 [0] NCCL INFO Channel 01/0 : 0[0] -> 1[1] via P2P/CUMEM/read
+sg003:1855160:1855223 [0] NCCL INFO Channel 02/0 : 0[0] -> 1[1] via P2P/CUMEM/read
+sg003:1855160:1855223 [0] NCCL INFO Channel 03/0 : 0[0] -> 1[1] via P2P/CUMEM/read
+sg003:1855160:1855223 [0] NCCL INFO Channel 04/0 : 0[0] -> 1[1] via P2P/CUMEM/read
+sg003:1855160:1855223 [0] NCCL INFO Channel 05/0 : 0[0] -> 1[1] via P2P/CUMEM/read
+sg003:1855160:1855223 [0] NCCL INFO Channel 06/0 : 0[0] -> 1[1] via P2P/CUMEM/read
+sg003:1855160:1855223 [0] NCCL INFO Channel 07/0 : 0[0] -> 1[1] via P2P/CUMEM/read
+sg003:1855160:1855223 [0] NCCL INFO Connected all rings
+sg003:1855160:1855223 [0] NCCL INFO Connected all trees
+sg003:1855160:1855223 [0] NCCL INFO threadThresholds 8/8/64 | 16/8/64 | 512 | 512
+sg003:1855160:1855223 [0] NCCL INFO 8 coll channels, 8 collnet channels, 0 nvls channels, 8 p2p channels, 8 p2p channels per peer
+sg003:1855160:1855223 [0] NCCL INFO TUNER/Plugin: Plugin load returned 11 : libnccl-net.so: cannot open shared object file: No such file or directory : when loading libnccl-tuner.so
+sg003:1855160:1855223 [0] NCCL INFO TUNER/Plugin: Using internal tuner plugin.
+sg003:1855160:1855223 [0] NCCL INFO ncclCommInitRank comm 0x62df6a0 rank 0 nranks 2 cudaDev 0 nvmlDev 0 busId 81000 commId 0x2b68c36ca872e64a - Init COMPLETE
+[W1021 16:45:28.235808948 ProcessGroupNCCL.cpp:1496] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())
+sg003:1855160:1855234 [0] NCCL INFO [Service thread] Connection closed by localRank 0
+sg003:1855160:1855254 [0] NCCL INFO comm 0x62df6a0 rank 0 nranks 2 cudaDev 0 busId 81000 - Abort COMPLETE
+sg003:1855161:1855161 [1] NCCL INFO cudaDriverVersion 13000
+sg003:1855161:1855161 [1] NCCL INFO NCCL_SOCKET_IFNAME set by environment to ^lo,docker
+sg003:1855161:1855161 [1] NCCL INFO Bootstrap : Using wwnic:10.139.126.3<0>
+sg003:1855161:1855161 [1] NCCL INFO NET/Plugin: No plugin found (libnccl-net.so)
+sg003:1855161:1855161 [1] NCCL INFO NET/Plugin: Plugin load returned 2 : libnccl-net.so: cannot open shared object file: No such file or directory : when loading libnccl-net.so
+sg003:1855161:1855161 [1] NCCL INFO NET/Plugin: Using internal network plugin.
+sg003:1855161:1855161 [1] NCCL INFO Comm config Blocking set to 1
+sg003:1855161:1855224 [1] NCCL INFO NCCL_IB_DISABLE set by environment to 1.
+sg003:1855161:1855224 [1] NCCL INFO NCCL_SOCKET_IFNAME set by environment to ^lo,docker
+sg003:1855161:1855224 [1] NCCL INFO NET/Socket : Using [0]wwnic:10.139.126.3<0> [1]ib0:192.168.150.3<0>
+sg003:1855161:1855224 [1] NCCL INFO Using non-device net plugin version 0
+sg003:1855161:1855224 [1] NCCL INFO Using network Socket
+sg003:1855161:1855224 [1] NCCL INFO ncclCommInitRank comm 0x62dec30 rank 1 nranks 2 cudaDev 1 nvmlDev 1 busId c1000 commId 0x2b68c36ca872e64a - Init START
+sg003:1855161:1855224 [1] NCCL INFO Setting affinity for GPU 1 to 03,c0000000
+sg003:1855161:1855224 [1] NCCL INFO comm 0x62dec30 rank 1 nRanks 2 nNodes 1 localRanks 2 localRank 1 MNNVL 0
+sg003:1855161:1855224 [1] NCCL INFO Trees [0] -1/-1/-1->1->0 [1] -1/-1/-1->1->0 [2] 0/-1/-1->1->-1 [3] 0/-1/-1->1->-1 [4] -1/-1/-1->1->0 [5] -1/-1/-1->1->0 [6] 0/-1/-1->1->-1 [7] 0/-1/-1->1->-1
+sg003:1855161:1855224 [1] NCCL INFO P2P Chunksize set to 524288
+sg003:1855161:1855224 [1] NCCL INFO Channel 00/0 : 1[1] -> 0[0] via P2P/CUMEM/read
+sg003:1855161:1855224 [1] NCCL INFO Channel 01/0 : 1[1] -> 0[0] via P2P/CUMEM/read
+sg003:1855161:1855224 [1] NCCL INFO Channel 02/0 : 1[1] -> 0[0] via P2P/CUMEM/read
+sg003:1855161:1855224 [1] NCCL INFO Channel 03/0 : 1[1] -> 0[0] via P2P/CUMEM/read
+sg003:1855161:1855224 [1] NCCL INFO Channel 04/0 : 1[1] -> 0[0] via P2P/CUMEM/read
+sg003:1855161:1855224 [1] NCCL INFO Channel 05/0 : 1[1] -> 0[0] via P2P/CUMEM/read
+sg003:1855161:1855224 [1] NCCL INFO Channel 06/0 : 1[1] -> 0[0] via P2P/CUMEM/read
+sg003:1855161:1855224 [1] NCCL INFO Channel 07/0 : 1[1] -> 0[0] via P2P/CUMEM/read
+sg003:1855161:1855224 [1] NCCL INFO Connected all rings
+sg003:1855161:1855224 [1] NCCL INFO Connected all trees
+sg003:1855161:1855224 [1] NCCL INFO threadThresholds 8/8/64 | 16/8/64 | 512 | 512
+sg003:1855161:1855224 [1] NCCL INFO 8 coll channels, 8 collnet channels, 0 nvls channels, 8 p2p channels, 8 p2p channels per peer
+sg003:1855161:1855224 [1] NCCL INFO TUNER/Plugin: Plugin load returned 11 : libnccl-net.so: cannot open shared object file: No such file or directory : when loading libnccl-tuner.so
+sg003:1855161:1855224 [1] NCCL INFO TUNER/Plugin: Using internal tuner plugin.
+sg003:1855161:1855224 [1] NCCL INFO ncclCommInitRank comm 0x62dec30 rank 1 nranks 2 cudaDev 1 nvmlDev 1 busId c1000 commId 0x2b68c36ca872e64a - Init COMPLETE
+[rank1]:[W1021 16:45:30.784728381 TCPStore.cpp:125] [c10d] recvValue failed on SocketImpl(fd=7, addr=[localhost]:44360, remote=[localhost]:12355): failed to recv, got 0 bytes
+Exception raised from recvBytes at /pytorch/torch/csrc/distributed/c10d/Utils.hpp:671 (most recent call first):
+frame #0: c10::Error::Error(c10::SourceLocation, std::string) + 0x96 (0x1554fd61d1b6 in /home/pmathu14/python3.10/lib/python3.10/site-packages/torch/lib/libc10.so)
+frame #1: <unknown function> + 0x6312878 (0x155538c22878 in /home/pmathu14/python3.10/lib/python3.10/site-packages/torch/lib/libtorch_cpu.so)
+frame #2: c10d::TCPStore::check(std::vector<std::string, std::allocator<std::string> > const&) + 0x354 (0x155538c1ec84 in /home/pmathu14/python3.10/lib/python3.10/site-packages/torch/lib/libtorch_cpu.so)
+frame #3: c10d::ProcessGroupNCCL::heartbeatMonitor() + 0x383 (0x1554fe964c73 in /home/pmathu14/python3.10/lib/python3.10/site-packages/torch/lib/libtorch_cuda.so)
+frame #4: <unknown function> + 0x145c0 (0x1555553cd5c0 in /home/pmathu14/python3.10/lib/python3.10/site-packages/torch/lib/libtorch.so)
+frame #5: <unknown function> + 0x81ca (0x155554ee31ca in /lib64/libpthread.so.0)
+frame #6: clone + 0x43 (0x1555543b38d3 in /lib64/libc.so.6)
+
+[rank1]:[W1021 16:45:30.814035569 ProcessGroupNCCL.cpp:1680] [PG ID 0 PG GUID 0 Rank 1] Failed to check the "should dump" flag on TCPStore, (maybe TCPStore server has shut down too early), with error: failed to recv, got 0 bytes
+Exception raised from recvBytes at /pytorch/torch/csrc/distributed/c10d/Utils.hpp:671 (most recent call first):
+frame #0: c10::Error::Error(c10::SourceLocation, std::string) + 0x96 (0x1554fd61d1b6 in /home/pmathu14/python3.10/lib/python3.10/site-packages/torch/lib/libc10.so)
+frame #1: <unknown function> + 0x6312878 (0x155538c22878 in /home/pmathu14/python3.10/lib/python3.10/site-packages/torch/lib/libtorch_cpu.so)
+frame #2: c10d::TCPStore::check(std::vector<std::string, std::allocator<std::string> > const&) + 0x354 (0x155538c1ec84 in /home/pmathu14/python3.10/lib/python3.10/site-packages/torch/lib/libtorch_cpu.so)
+frame #3: c10d::ProcessGroupNCCL::heartbeatMonitor() + 0x383 (0x1554fe964c73 in /home/pmathu14/python3.10/lib/python3.10/site-packages/torch/lib/libtorch_cuda.so)
+frame #4: <unknown function> + 0x145c0 (0x1555553cd5c0 in /home/pmathu14/python3.10/lib/python3.10/site-packages/torch/lib/libtorch.so)
+frame #5: <unknown function> + 0x81ca (0x155554ee31ca in /lib64/libpthread.so.0)
+frame #6: clone + 0x43 (0x1555543b38d3 in /lib64/libc.so.6)
+
+Traceback (most recent call last):
+  File "/home/pmathu14/EEE_598_Final_Project/Poker_Trainer_DDP.py", line 422, in train_worker
+    trainer.train(num_iterations=100, workers_per_gpu=4)
+  File "/home/pmathu14/EEE_598_Final_Project/Poker_Trainer_DDP.py", line 333, in train
+    self.train_networks(batch_size=2048, num_updates=20)
+  File "/home/pmathu14/EEE_598_Final_Project/Poker_Trainer_DDP.py", line 278, in train_networks
+    self.train_value_network_fast(batch)
+  File "/home/pmathu14/EEE_598_Final_Project/Poker_Trainer_DDP.py", line 319, in train_value_network_fast
+    loss.backward()
+  File "/home/pmathu14/python3.10/lib/python3.10/site-packages/torch/_tensor.py", line 626, in backward
+    torch.autograd.backward(
+  File "/home/pmathu14/python3.10/lib/python3.10/site-packages/torch/autograd/__init__.py", line 347, in backward
+    _engine_run_backward(
+  File "/home/pmathu14/python3.10/lib/python3.10/site-packages/torch/autograd/graph.py", line 823, in _engine_run_backward
+    return Variable._execution_engine.run_backward(  # Calls into the C++ engine to run the backward pass
+RuntimeError: ProcessGroupWrapper: Monitored Barrier encountered error running collective: CollectiveFingerPrint(SequenceNumber=6, OpType=ALLREDUCE, TensorShape=[55771649], TensorDtypes=Float, TensorDeviceTypes=TensorOptions(dtype=float (default), device=cuda, layout=Strided (default), requires_grad=false (default), pinned_memory=false (default), memory_format=(nullopt))). Error: 
+[/pytorch/third_party/gloo/gloo/transport/tcp/pair.cc:534] Connection closed by peer [10.139.126.3]:33935
+[Rank 1] Barrier warning: ProcessGroupWrapper: Monitored Barrier encountered error running collective: CollectiveFingerPrint(SequenceNumber=6OpType=BARRIER). Error: 
+[/pytorch/third_party/gloo/gloo/transport/tcp/pair.cc:534] Connection closed by peer [10.139.126.3]:33935
+[Rank 1] Barrier warning: ProcessGroupWrapper: Monitored Barrier encountered error running collective: CollectiveFingerPrint(SequenceNumber=6OpType=BARRIER). Error: 
+[/pytorch/third_party/gloo/gloo/transport/tcp/pair.cc:534] Connection closed by peer [10.139.126.3]:33935
+[Rank 1] Barrier warning: ProcessGroupWrapper: Monitored Barrier encountered error running collective: CollectiveFingerPrint(SequenceNumber=6OpType=BARRIER). Error: 
+[/pytorch/third_party/gloo/gloo/transport/tcp/pair.cc:534] Connection closed by peer [10.139.126.3]:33935
+[Rank 1] Barrier warning: ProcessGroupWrapper: Monitored Barrier encountered error running collective: CollectiveFingerPrint(SequenceNumber=6OpType=BARRIER). Error: 
+[/pytorch/third_party/gloo/gloo/transport/tcp/pair.cc:534] Connection closed by peer [10.139.126.3]:33935
+[Rank 1] Barrier warning: ProcessGroupWrapper: Monitored Barrier encountered error running collective: CollectiveFingerPrint(SequenceNumber=6OpType=BARRIER). Error: 
+[/pytorch/third_party/gloo/gloo/transport/tcp/pair.cc:534] Connection closed by peer [10.139.126.3]:33935
+[Rank 1] Barrier warning: ProcessGroupWrapper: Monitored Barrier encountered error running collective: CollectiveFingerPrint(SequenceNumber=6OpType=BARRIER). Error: 
+[/pytorch/third_party/gloo/gloo/transport/tcp/pair.cc:534] Connection closed by peer [10.139.126.3]:33935
+[Rank 1] Barrier warning: ProcessGroupWrapper: Monitored Barrier encountered error running collective: CollectiveFingerPrint(SequenceNumber=6OpType=BARRIER). Error: 
+[/pytorch/third_party/gloo/gloo/transport/tcp/pair.cc:534] Connection closed by peer [10.139.126.3]:33935
+[Rank 1] Barrier warning: ProcessGroupWrapper: Monitored Barrier encountered error running collective: CollectiveFingerPrint(SequenceNumber=6OpType=BARRIER). Error: 
+[/pytorch/third_party/gloo/gloo/transport/tcp/pair.cc:534] Connection closed by peer [10.139.126.3]:33935
+[Rank 1] Fatal error: ProcessGroupWrapper: Monitored Barrier encountered error running collective: CollectiveFingerPrint(SequenceNumber=6, OpType=ALLREDUCE, TensorShape=[55771649], TensorDtypes=Float, TensorDeviceTypes=TensorOptions(dtype=float (default), device=cuda, layout=Strided (default), requires_grad=false (default), pinned_memory=false (default), memory_format=(nullopt))). Error: 
+[/pytorch/third_party/gloo/gloo/transport/tcp/pair.cc:534] Connection closed by peer [10.139.126.3]:33935
+sg003:1855161:1855236 [1] NCCL INFO [Service thread] Connection closed by localRank 1
+sg003:1855161:1855486 [1] NCCL INFO comm 0x62dec30 rank 1 nranks 2 cudaDev 1 busId c1000 - Abort COMPLETE
+============================================================
+
+
+==========================================
+✅ Training completed successfully!
+
+Saved models:
+-rw-r----- 1 pmathu14 grp_xzhou202 2.2M Oct 17 15:53 strategy_model.pth
+-rw-r----- 1 pmathu14 grp_xzhou202 2.2M Oct 17 15:53 value_model.pth
+
+End Time: Tue Oct 21 16:47:21 MST 2025
+==========================================
+
+Final GPU Status:
+Tue Oct 21 16:47:21 2025       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.95.05              Driver Version: 580.95.05      CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA A100-SXM4-80GB          On  |   00000000:81:00.0 Off |                    0 |
+| N/A   36C    P0             84W /  500W |       0MiB /  81920MiB |      6%      Default |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+|   1  NVIDIA A100-SXM4-80GB          On  |   00000000:C1:00.0 Off |                    0 |
+| N/A   32C    P0             79W /  500W |       0MiB /  81920MiB |     28%      Default |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+
+Job Statistics:
+JobID           JobName  Partition  AllocCPUS      State ExitCode    Elapsed     MaxRSS  MaxVMSize 
+------------ ---------- ---------- ---------- ---------- -------- ---------- ---------- ---------- 
+36287515      poker_ddp     public         16    RUNNING      0:0   00:02:16                       
+36287515.ba+      batch                    16    RUNNING      0:0   00:02:16                       
+36287515.ex+     extern                    16    RUNNING      0:0   00:02:16                       

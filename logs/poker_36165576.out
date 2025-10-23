@@ -1,0 +1,106 @@
+==========================================
+POKER AI DDP TRAINING
+==========================================
+Job ID: 36165576
+Job Name: poker_ddp
+Node: sg012
+Start Time: Mon Oct 20 16:42:05 MST 2025
+==========================================
+
+Working Directory: /home/pmathu14/EEE_598_Final_Project
+
+Python Information:
+Python 3.10.10
+
+PyTorch Information:
+PyTorch Version: 2.6.0+cu124
+CUDA Available: True
+CUDA Version: 12.4
+Number of GPUs: 2
+GPU 0: NVIDIA A100-SXM4-80GB
+GPU 1: NVIDIA A100-SXM4-80GB
+
+GPU Information:
+index, name, memory.total [MiB], memory.free [MiB]
+0, NVIDIA A100-SXM4-80GB, 81920 MiB, 81153 MiB
+1, NVIDIA A100-SXM4-80GB, 81920 MiB, 81153 MiB
+
+Checking required files...
+✓ Found: main_ddp.py
+✓ Found: Poker_Trainer_DDP.py
+✓ Found: Poker_Strategy_Network.py
+✓ Found: Poker_Value_Network.py
+✓ Found: Poker_Game.py
+✓ Found: Experience_Dataset.py
+✓ Found: Equity_Calculator_GPU.py
+✓ Found: Hand_Evaluator_GPU.py
+✓ Found: Hand_Strength_Evaluator.py
+✓ Found: Game_data_structures.py
+
+==========================================
+Starting DDP Training with 2 GPUs...
+==========================================
+
+
+============================================================
+POKER AI TRAINING - DDP MODE (2 GPUs)
+============================================================
+Traceback (most recent call last):
+  File "/home/pmathu14/EEE_598_Final_Project/Poker_Trainer_DDP.py", line 429, in train_worker
+    setup_ddp(rank, world_size)
+  File "/home/pmathu14/EEE_598_Final_Project/Poker_Trainer_DDP.py", line 419, in setup_ddp
+    timeout=torch.distributed.timedelta(seconds=300)  # 5 minute timeout
+AttributeError: module 'torch.distributed' has no attribute 'timedelta'
+[Rank 0] Fatal error: module 'torch.distributed' has no attribute 'timedelta'
+Traceback (most recent call last):
+  File "/home/pmathu14/EEE_598_Final_Project/Poker_Trainer_DDP.py", line 429, in train_worker
+    setup_ddp(rank, world_size)
+  File "/home/pmathu14/EEE_598_Final_Project/Poker_Trainer_DDP.py", line 419, in setup_ddp
+    timeout=torch.distributed.timedelta(seconds=300)  # 5 minute timeout
+AttributeError: module 'torch.distributed' has no attribute 'timedelta'
+[Rank 1] Fatal error: module 'torch.distributed' has no attribute 'timedelta'
+============================================================
+
+
+==========================================
+✅ Training completed successfully!
+
+Saved models:
+-rw-r----- 1 pmathu14 grp_xzhou202 2.2M Oct 17 15:53 strategy_model.pth
+-rw-r----- 1 pmathu14 grp_xzhou202 2.2M Oct 17 15:53 value_model.pth
+
+End Time: Mon Oct 20 16:42:14 MST 2025
+==========================================
+
+Final GPU Status:
+Mon Oct 20 16:42:15 2025       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.95.05              Driver Version: 580.95.05      CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA A100-SXM4-80GB          On  |   00000000:01:00.0 Off |                    0 |
+| N/A   31C    P0             81W /  500W |       0MiB /  81920MiB |      0%      Default |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+|   1  NVIDIA A100-SXM4-80GB          On  |   00000000:41:00.0 Off |                    0 |
+| N/A   27C    P0             78W /  500W |       0MiB /  81920MiB |      0%      Default |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+
+Job Statistics:
+JobID           JobName  Partition  AllocCPUS      State ExitCode    Elapsed     MaxRSS  MaxVMSize 
+------------ ---------- ---------- ---------- ---------- -------- ---------- ---------- ---------- 
+36165576      poker_ddp     public         16    RUNNING      0:0   00:00:11                       
+36165576.ba+      batch                    16    RUNNING      0:0   00:00:11                       
+36165576.ex+     extern                    16    RUNNING      0:0   00:00:11                       
