@@ -38,7 +38,14 @@ nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
 mkdir -p results/phase2
 
 echo "== tests =="
-"$PY" -m pytest -q
+# A failing test is reported at the end but does not stop the benchmark from running.
+tests_ok=0
+"$PY" -m pytest -q || tests_ok=$?
 
 echo "== CFR+ on river subgames =="
 "$PY" scripts/bench/bench_river.py --device cuda --out results/phase2/bench_river_a100.json
+
+if [ "$tests_ok" -ne 0 ]; then
+    echo "SOME TESTS FAILED (see above); the benchmark results were still written."
+    exit "$tests_ok"
+fi
