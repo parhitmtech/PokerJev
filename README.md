@@ -9,7 +9,10 @@ The project started as the EEE 598 final project, which trained an actor-critic 
 made it play a different game from hold'em, and re-measured the trained agent against fixed opponents.
 The headline result: the shipped network calls with every hand pre-flop, bets after the flop
 regardless of its cards, and never folds, so it loses 973 ± 94 BB/100 to a simple equity bot.
-[docs/PHASE0_REPORT.md](docs/PHASE0_REPORT.md) has the findings and numbers; [docs/ROADMAP.md](docs/ROADMAP.md) has
+[docs/PHASE0_REPORT.md](docs/PHASE0_REPORT.md) has the findings and numbers;
+**Phase 1** made the game GPU-native: a Triton hand evaluator at 12.5 billion hands/s and a batched engine at
+24.6 million complete hands/s on an A100, both checked for exact agreement with the reference implementations
+([docs/PHASE1_REPORT.md](docs/PHASE1_REPORT.md), [docs/BENCHMARKS.md](docs/BENCHMARKS.md)); [docs/ROADMAP.md](docs/ROADMAP.md) has
 what comes next: a batched GPU engine with a Triton hand evaluator, CFR+ ground truth, opponent modelling, and LLM
 post-training.
 
@@ -61,13 +64,14 @@ agent seed derives from `(seed, pair index)`, so a run is reproducible exactly.
 
 ```
 src/pokerjev/
-  engine/      cards and the game rules (PokerGame; step() drives a hand)
-  hands/       reference.py (the test oracle), the CPU and batched-torch evaluators, equity, hand-tier heuristics
+  engine/      the game rules: PokerGame (one hand, step() drives it) and BatchedHoldem (N hands as tensors)
+  hands/       reference.py (the test oracle); eval7 (bitmask evaluator) and its Triton kernel; the legacy
+               evaluators, equity and hand-tier heuristics
   models/      the 4096-wide networks of the distributed branch; legacy_v1.py, the architecture of the shipped checkpoints
   training/    the original REINFORCE trainers: single GPU with a worker pool, and 2-GPU DistributedDataParallel
   agents/      the Agent interface, fixed baselines, the legacy-network agent
   arena/       duplicate matches with confidence intervals; the pokerjev-eval command
-scripts/       play_and_train.py (play one hand, or `train`), train_ddp.py, slurm/ job script for the SOL cluster
+scripts/       bench/ (benchmarks, all-hands check), slurm/ (SOL jobs), play_and_train.py, train_ddp.py
 checkpoints/   legacy/: the original trained strategy and value networks
 results/       raw JSON from every reported measurement
 tests/         engine rules, evaluator agreement with the reference, equity, the arena, the legacy agent

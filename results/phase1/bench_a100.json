@@ -1,0 +1,151 @@
+{
+  "environment": {
+    "device": "NVIDIA A100-SXM4-80GB",
+    "torch": "2.15.0+cu132",
+    "python": "3.14.7",
+    "threads": 8,
+    "triton": "3.9.0"
+  },
+  "evaluators": [
+    {
+      "evaluator": "reference (python)",
+      "batch": 256,
+      "seconds": 0.018794378265738487,
+      "hands_per_s": 13621.094370899158
+    },
+    {
+      "evaluator": "legacy torch (21 subsets)",
+      "batch": 256,
+      "seconds": 0.03854904975742102,
+      "hands_per_s": 6640.890024810997
+    },
+    {
+      "evaluator": "eval7 torch",
+      "batch": 256,
+      "seconds": 0.0013706963509321213,
+      "hands_per_s": 186766.38325177642
+    },
+    {
+      "evaluator": "eval7 triton",
+      "batch": 256,
+      "seconds": 7.65947625041008e-05,
+      "hands_per_s": 3342265.079629877
+    },
+    {
+      "evaluator": "reference (python)",
+      "batch": 4096,
+      "seconds": 0.1461203722283244,
+      "hands_per_s": 13687.34536806986
+    },
+    {
+      "evaluator": "legacy torch (21 subsets)",
+      "batch": 4096,
+      "seconds": 0.03946032840758562,
+      "hands_per_s": 103800.45390632404
+    },
+    {
+      "evaluator": "eval7 torch",
+      "batch": 4096,
+      "seconds": 0.0013988688588142395,
+      "hands_per_s": 2928080.0513866623
+    },
+    {
+      "evaluator": "eval7 triton",
+      "batch": 4096,
+      "seconds": 7.390975952148438e-05,
+      "hands_per_s": 55418932.8516129
+    },
+    {
+      "evaluator": "legacy torch (21 subsets)",
+      "batch": 65536,
+      "seconds": 0.0406296756118536,
+      "hands_per_s": 1613008.2018395453
+    },
+    {
+      "evaluator": "eval7 torch",
+      "batch": 65536,
+      "seconds": 0.0013813264667987823,
+      "hands_per_s": 47444251.28686586
+    },
+    {
+      "evaluator": "eval7 triton",
+      "batch": 65536,
+      "seconds": 7.452163845300674e-05,
+      "hands_per_s": 879422424.9554969
+    },
+    {
+      "evaluator": "legacy torch (21 subsets)",
+      "batch": 1048576,
+      "seconds": 0.1512810792773962,
+      "hands_per_s": 6931309.619210748
+    },
+    {
+      "evaluator": "eval7 torch",
+      "batch": 1048576,
+      "seconds": 0.005404486320912838,
+      "hands_per_s": 194019549.26641235
+    },
+    {
+      "evaluator": "eval7 triton",
+      "batch": 1048576,
+      "seconds": 0.0001150369644165039,
+      "hands_per_s": 9115122302.806217
+    },
+    {
+      "evaluator": "eval7 torch",
+      "batch": 8388608,
+      "seconds": 0.04277669545263052,
+      "hands_per_s": 196102291.47525582
+    },
+    {
+      "evaluator": "eval7 triton",
+      "batch": 8388608,
+      "seconds": 0.0006733601912856102,
+      "hands_per_s": 12457831794.2795
+    }
+  ],
+  "engines": [
+    {
+      "engine": "PokerGame (python)",
+      "batch": 1,
+      "hands": 2000,
+      "seconds": 0.09040217939764261,
+      "hands_per_s": 22123.360446907027
+    },
+    {
+      "engine": "BatchedHoldem",
+      "batch": 1024,
+      "hands": 1024,
+      "seconds": 0.02363851945847273,
+      "hands_per_s": 43319.125878375125
+    },
+    {
+      "engine": "BatchedHoldem",
+      "batch": 16384,
+      "hands": 16384,
+      "seconds": 0.025463652797043324,
+      "hands_per_s": 643426.9321290151
+    },
+    {
+      "engine": "BatchedHoldem",
+      "batch": 262144,
+      "hands": 262144,
+      "seconds": 0.028890276327729225,
+      "hands_per_s": 9073779.600660695
+    },
+    {
+      "engine": "BatchedHoldem",
+      "batch": 1048576,
+      "hands": 1048576,
+      "seconds": 0.04920709878206253,
+      "hands_per_s": 21309445.70912678
+    },
+    {
+      "engine": "BatchedHoldem",
+      "batch": 4194304,
+      "hands": 4194304,
+      "seconds": 0.17040484957396984,
+      "hands_per_s": 24613759.58774767
+    }
+  ]
+}

@@ -31,6 +31,7 @@ if [ ! -x "$VENV/bin/python" ]; then
 fi
 "$VENV/bin/pip" install -q -e ".[dev,gpu]"
 PY="$VENV/bin/python"
+export TRITON_DEFAULT_FP_FUSION=1  # the kernels are integer-only; this only silences a Triton 3.9 notice
 
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
 "$PY" -c "import torch, triton; print('torch', torch.__version__, 'cuda', torch.version.cuda, 'triton', triton.__version__)"
