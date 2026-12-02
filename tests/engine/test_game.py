@@ -141,3 +141,32 @@ def test_legacy_role_feature_is_one_for_the_small_blind():
     for dealer in (0, 1):
         g.start_new_hand(dealer=dealer)
         assert g.role(dealer) == 1 and g.role(1 - dealer) == 0
+
+
+def test_small_blind_all_in_on_the_blind_runs_out_regression():
+    """A small blind with 3 chips is all-in when it posts; the big blind owes nothing, so the board runs out.
+    The original engine left the all-in small blind 'to act' with no legal actions, so the hand never ended."""
+    g = new_game()
+    g.players[0].starting_stack = 3
+    g.start_new_hand(dealer=0, deck=stacked_deck("As Ad", "Kc Kd", "2c 7h 9s 3d 4c"))
+    assert g.is_hand_complete() and len(g.community_cards) == 5
+    g.determine_winner()
+    assert [p.stack for p in g.players] == [6, 997]  # wins 3 from the big blind; the other 7 come back
+
+
+def test_big_blind_all_in_for_less_than_the_small_blind():
+    g = new_game()
+    g.players[1].starting_stack = 3
+    g.start_new_hand(dealer=0, deck=stacked_deck("Kc Kd", "As Ad", "2c 7h 9s 3d 4c"))
+    assert g.current_bet == 5 and g.is_hand_complete()  # the small blind already covers the big blind's 3
+    g.determine_winner()
+    assert [p.stack for p in g.players] == [997, 6]
+
+
+def test_short_big_blind_lets_the_small_blind_call_or_fold():
+    g = new_game()
+    g.players[1].starting_stack = 8
+    g.start_new_hand(dealer=0, deck=stacked_deck("Kc Kd", "As Ad", "2c 7h 9s 3d 4c"))
+    assert g.current_player == 0 and g.get_legal_actions(0) == [Action.FOLD, Action.CALL, Action.RAISE]
+    g.step(Action.CALL)
+    assert g.is_hand_complete() and len(g.community_cards) == 5
