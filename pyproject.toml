@@ -52,3 +52,6 @@ extend-exclude = [
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B"]
 ignore = ["E501", "B905"]
+
+[tool.setuptools.package-data]
+pokerjev = ["opponents/data/*.npz"]

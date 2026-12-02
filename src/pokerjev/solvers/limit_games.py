@@ -129,10 +129,25 @@ class LimitGame:
         """Both players' reach at the root: every card, since chance probabilities are in the payoffs."""
         return np.ones(self.n_cards), np.ones(self.n_cards)
 
-    def terminal_values(self, node: Node, reach0: np.ndarray, reach1: np.ndarray):
-        """Counterfactual values of both players at a terminal: ``[n]`` vectors."""
-        u = self.terminal_utility(node)
-        return u @ reach1, -(u.T @ reach0)
+    def terminal_values(self, node: Node, reach0, reach1):
+        """Counterfactual values of both players at a terminal: ``[..., n]``, NumPy or torch like the reaches."""
+        u = self._utility_like(node, reach1)
+        return reach1 @ u.T, -(reach0 @ u)
+
+    def _utility_like(self, node: Node, like):
+        if not type(like).__module__.startswith("torch"):
+            return self.terminal_utility(node)
+        key = (id(node), like.device, like.dtype)
+        cache = self.__dict__.setdefault("_torch_utility", {})
+        if key not in cache:
+            import torch
+
+            cache[key] = torch.as_tensor(self.terminal_utility(node), dtype=like.dtype, device=like.device)
+        return cache[key]
+
+    def batched(self, batch: int, device="cpu", dtype=None) -> "BatchedLimitGame":
+        """The same game for ``batch`` independent strategy profiles at once, on torch (e.g. many opponents)."""
+        return BatchedLimitGame(self, batch, device, dtype)
 
     def terminal_utility(self, node: Node) -> np.ndarray:
         """``[n, n]``: player 0's payoff for each deal at this terminal, already weighted by chance."""
@@ -141,6 +156,30 @@ class LimitGame:
             lost = node.contrib[node.folder]
             return w * (-lost if node.folder == 0 else lost)
         return w * self.showdown_sign(node.board) * node.contrib[0]
+
+
+class BatchedLimitGame:
+    """A ``LimitGame`` with a leading batch dimension: reaches ``[B, n]``, strategies ``[B, n, actions]``. The tree and
+    payoffs are shared; only the strategies differ across the batch."""
+
+    def __init__(self, game: LimitGame, batch: int, device="cpu", dtype=None):
+        import torch
+
+        self.game, self.batch = game, batch
+        self.device, self.dtype = torch.device(device), dtype or torch.float64
+        self.root, self.decision_nodes, self.n_cards, self.name = game.root, game.decision_nodes, game.n_cards, game.name
+
+    def initial_reach(self):
+        import torch
+
+        ones = torch.ones(self.batch, self.n_cards, dtype=self.dtype, device=self.device)
+        return ones, ones.clone()
+
+    def terminal_values(self, node, reach0, reach1):
+        return self.game.terminal_values(node, reach0, reach1)
+
+    def card_label(self, card: int) -> str:
+        return self.game.card_label(card)
 
 
 def kuhn() -> LimitGame:
