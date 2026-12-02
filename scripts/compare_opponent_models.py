@@ -44,6 +44,8 @@ def main():
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--repeats", type=int, default=4)
     ap.add_argument("--max-hands", type=int, default=max(EVAL_LENGTHS))
+    ap.add_argument("--no-baselines", action="store_true", help="score only the transformers (the baselines' results "
+                    "for the same histories are in results/phase3/comparison.json)")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
     device = torch.device(args.device)
@@ -59,13 +61,15 @@ def main():
                 print(f"skipping {run}: no model.pt")
                 continue
             model = load_model(ckpt, device)
-            safety = json.loads((Path(run) / "config.json").read_text()).get("safety", "?")
-            methods[f"transformer ({Path(run).name}, safety {safety})"] = (
+            cfg = json.loads((Path(run) / "config.json").read_text())
+            label = f"{Path(run).name}, {cfg.get('objective', 'imitation')}, safety {cfg.get('safety', '?')}"
+            methods[f"transformer ({label})"] = (
                 lambda h, ctx, n, m=model: model_profile(m, ctx, torch.full((ctx.shape[0],), n, device=device)))
-    methods["Bayes (posterior over 2,916 styles)"] = bayes_policy_fn(BayesOpponentModel(device=device), k)
-    methods["MAP (best response to the most likely style)"] = bayes_policy_fn(
-        BayesOpponentModel(device=device, use_map=True), k)
-    methods["equilibrium"] = lambda h, ctx, n: [t.expand(ctx.shape[0], -1, -1) for t in equilibrium_tables(device)]
+    if not args.no_baselines:
+        methods["Bayes (posterior over 2,916 styles)"] = bayes_policy_fn(BayesOpponentModel(device=device), k)
+        methods["MAP (best response to the most likely style)"] = bayes_policy_fn(
+            BayesOpponentModel(device=device, use_map=True), k)
+        methods["equilibrium"] = lambda h, ctx, n: [t.expand(ctx.shape[0], -1, -1) for t in equilibrium_tables(device)]
 
     results = {}
     for name, policy_at in methods.items():

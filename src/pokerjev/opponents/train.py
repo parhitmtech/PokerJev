@@ -48,11 +48,17 @@ def from_code(game, coded: torch.Tensor) -> List[torch.Tensor]:
     return [coded[i][..., [ACTION_CODE[a] for a in node.actions]] for i, node in enumerate(game.decision_nodes)]
 
 
-def best_responses(game, profiles: List[torch.Tensor], device) -> List[torch.Tensor]:
-    """Per node, the best response of whichever player acts there, against ``profiles``."""
+def best_responses(game, profiles: List[torch.Tensor], device, with_values: bool = False):
+    """Per node, the best response of whichever player acts there, against ``profiles``. With ``with_values``, also
+    its counterfactual action values per node (``[E, cards, actions]``): what each action is worth against each
+    opponent, weighted by how likely that opponent and chance are to reach the decision, with best-response play
+    afterwards."""
     bg = game.batched(profiles[0].shape[0], device=device)
-    br = {s: best_response_policy(bg, profiles, s)[0] for s in (0, 1)}
-    return [br[node.player][i] for i, node in enumerate(game.decision_nodes)]
+    out = {s: best_response_policy(bg, profiles, s) for s in (0, 1)}
+    policy = [out[node.player][0][i] for i, node in enumerate(game.decision_nodes)]
+    if not with_values:
+        return policy
+    return policy, [out[node.player][1][i] for i, node in enumerate(game.decision_nodes)]
 
 
 def equilibrium_tables(device, dtype=torch.float64) -> List[torch.Tensor]:
@@ -66,17 +72,29 @@ class Batch:
     queries: torch.Tensor  # [E, Q, 46]
     legal: torch.Tensor  # [E, Q, 3]
     target: torch.Tensor  # [E, Q, 3]
+    values: torch.Tensor | None = None  # [E, Q, 3]: counterfactual action values (the "value" objective)
+
+
+OBJECTIVES = ("imitation", "value")
 
 
 def make_batch(episodes: int, hands: int, queries: int, device, generator: torch.Generator,
-               styles: torch.Tensor | None = None, query_hands: int = 4, safety: float = 0.0) -> Batch:
+               styles: torch.Tensor | None = None, query_hands: int = 4, safety: float = 0.0,
+               objective: str = "imitation") -> Batch:
     """``safety`` mixes the equilibrium into the target, ``(1 - safety) * best response + safety * equilibrium``,
-    trading exploitation of the opponent for robustness against being exploited."""
+    trading exploitation of the opponent for robustness against being exploited.
+
+    ``objective="value"`` also returns each query's counterfactual action values, and samples queries uniformly
+    over every (decision node, card) instead of from played hands. The values already weight each decision by how
+    likely the opponent and chance are to reach it, so uniform sampling gives each decision its right weight;
+    sampling from play would count that likelihood twice."""
+    if objective not in OBJECTIVES:
+        raise ValueError(f"objective must be one of {OBJECTIVES}")
     game = pop.game()
     styles = pop.sample_styles(episodes, generator) if styles is None else styles
     e = styles.shape[0]
     profiles = pop.profiles(styles.to(device))
-    br = best_responses(game, profiles, device)
+    br, q_values = best_responses(game, profiles, device, with_values=True)
     opp, eq, br_packed = pack(profiles), pack(equilibrium_tables(device)), pack(br)
     target = by_code(game, br)  # [D, E, cards, 3]
     if safety:
@@ -102,17 +120,47 @@ def make_batch(episodes: int, hands: int, queries: int, device, generator: torch
     cards_mine = torch.cat([
         q.cards[torch.arange(q.cards.shape[0], device=device), q.learner_seat].view(e, -1).repeat_interleave(MAX_ACTIONS, 1)
         for q in (q_eq, q_br)], 1)
-    candidate = (nodes >= 0) & (actors == learner)
-    pick = torch.multinomial(candidate.double(), queries, replacement=True, generator=sim_gen)  # [E, Q]
-    q_node = nodes.gather(1, pick)
-    q_card = cards_mine.gather(1, pick)
+    if objective == "value":
+        # Uniform over (decision node, card), but only where the actions' values differ for this opponent. Elsewhere
+        # (decisions this opponent never lets the learner reach) every action is worth zero: no gradient, and leaving
+        # them out does not move the optimum.
+        coded_q = by_code(game, q_values)  # [D, E, cards, 3]
+        legal_all = query_tokens(game, torch.arange(len(game.decision_nodes), device=device),
+                                 torch.zeros(len(game.decision_nodes), dtype=torch.long, device=device))[1]
+        lo = coded_q.masked_fill(~legal_all[:, None, None, :], float("inf")).amin(-1)
+        hi = coded_q.masked_fill(~legal_all[:, None, None, :], float("-inf")).amax(-1)
+        informative = (hi - lo > 1e-12).permute(1, 0, 2).reshape(e, -1)  # [E, D * cards]
+        informative[informative.sum(1) == 0] = True  # (never happens in Leduc; keeps multinomial valid)
+        pick = torch.multinomial(informative.double(), queries, replacement=True, generator=sim_gen)
+        q_node, q_card = pick // game.n_cards, pick % game.n_cards
+    else:
+        candidate = (nodes >= 0) & (actors == learner)
+        pick = torch.multinomial(candidate.double(), queries, replacement=True, generator=sim_gen)  # [E, Q]
+        q_node = nodes.gather(1, pick)
+        q_card = cards_mine.gather(1, pick)
     tokens, legal = query_tokens(game, q_node, q_card)
     ep_index = torch.arange(e, device=device).unsqueeze(1).expand_as(q_node)
-    return Batch(context, length, tokens, legal, target[q_node, ep_index, q_card].float())
+    values = None
+    if objective == "value":
+        # Scaled by the number of cards so a decision's values are in chips given the learner's own card.
+        values = (by_code(game, q_values)[q_node, ep_index, q_card] * game.n_cards).float()
+    return Batch(context, length, tokens, legal, target[q_node, ep_index, q_card].float(), values)
 
 
-def loss_fn(model: OpponentModel, batch: Batch) -> torch.Tensor:
+def loss_fn(model: OpponentModel, batch: Batch, objective: str = "imitation") -> torch.Tensor:
+    """``imitation``: cross-entropy to the target strategy. Its minimizer, given a history, is the posterior
+    *average of best responses*.
+
+    ``value``: minus the expected counterfactual value of the model's strategy, ``-sum_a pi(a) Q(a)``, with each
+    query's mean legal value subtracted (a baseline that does not move the optimum). Its minimizer, given a history,
+    is the action with the highest *posterior-weighted* value: the best response to the posterior, as in the Bayesian
+    baseline (with best-response play assumed after the current decision)."""
     logp = model(batch.context, batch.length, batch.queries, batch.legal)
+    if objective == "value":
+        legal = batch.legal.float()
+        baseline = (batch.values * legal).sum(-1, keepdim=True) / legal.sum(-1, keepdim=True)
+        advantage = (batch.values - baseline) * legal
+        return -(logp.exp() * advantage).sum(-1).mean()
     return -(batch.target * torch.where(batch.legal, logp, 0.0)).sum(-1).mean()
 
 

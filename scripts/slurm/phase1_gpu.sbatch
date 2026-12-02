@@ -5,7 +5,7 @@
 # On SOL, from a clone of the repository:
 #     git clone https://github.com/parhitmtech/PokerJev && cd PokerJev && git checkout phase1/gpu-engine
 #     sbatch scripts/slurm/phase1_gpu.sbatch
-# The log lands in phase1-<job id>.out; results in results/phase1/*.json (commit them, or send them over).
+# The log lands in phase1-<job id>.out; results in runs/phase1/*.json (send them over; runs/ is not tracked).
 #SBATCH --job-name=pokerjev-phase1
 #SBATCH --partition=public
 #SBATCH --qos=public
@@ -35,14 +35,14 @@ export TRITON_DEFAULT_FP_FUSION=1  # the kernels are integer-only; this only sil
 
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
 "$PY" -c "import torch, triton; print('torch', torch.__version__, 'cuda', torch.version.cuda, 'triton', triton.__version__)"
-mkdir -p results/phase1
+mkdir -p runs/phase1
 
 echo "== tests (Triton kernels compiled on the GPU) =="
 "$PY" -m pytest -q
 
 echo "== every 7-card hand: eval7 (torch) and the Triton kernel =="
-"$PY" scripts/bench/enumerate_7card.py --device cuda --backend torch --json results/phase1/enumerate_a100_torch.json
-"$PY" scripts/bench/enumerate_7card.py --device cuda --backend triton --json results/phase1/enumerate_a100_triton.json
+"$PY" scripts/bench/enumerate_7card.py --device cuda --backend torch --json runs/phase1/enumerate_a100_torch.json
+"$PY" scripts/bench/enumerate_7card.py --device cuda --backend triton --json runs/phase1/enumerate_a100_triton.json
 
 echo "== benchmarks =="
-"$PY" scripts/bench/bench_phase1.py --device cuda --out results/phase1/bench_a100.json
+"$PY" scripts/bench/bench_phase1.py --device cuda --out runs/phase1/bench_a100.json
