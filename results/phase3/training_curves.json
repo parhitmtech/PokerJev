@@ -1,5 +1,5 @@
 {
- "source": "SOL job 2993777 (one A100 per safety weight), printed every 2,500 steps; values rounded to 3 decimals in the log; the value-objective run is from the SOL phase3_value job",
+ "source": "SOL job 2993777 (one A100 per safety weight), printed every 2,500 steps; values rounded to 3 decimals in the log; the value-objective run is from the SOL phase3_value job; the 64-query imitation run is from the SOL phase3_imitation64 job",
  "runs": {
   "safety 0.0": {
    "steps": [
@@ -569,6 +569,120 @@
     2.678,
     2.631,
     2.631
+   ]
+  },
+  "imitation, 64 queries, safety 0.0": {
+   "steps": [
+    2500,
+    5000,
+    7500,
+    10000,
+    12500,
+    15000,
+    17500,
+    20000
+   ],
+   "lengths": [
+    0,
+    1,
+    2,
+    5,
+    10,
+    20,
+    50,
+    100
+   ],
+   "held_out_captured": [
+    [
+     0.459,
+     0.492,
+     0.527,
+     0.6,
+     0.659,
+     0.732,
+     0.813,
+     0.852
+    ],
+    [
+     0.46,
+     0.504,
+     0.53,
+     0.606,
+     0.667,
+     0.738,
+     0.822,
+     0.867
+    ],
+    [
+     0.431,
+     0.489,
+     0.53,
+     0.609,
+     0.67,
+     0.743,
+     0.828,
+     0.878
+    ],
+    [
+     0.476,
+     0.502,
+     0.537,
+     0.605,
+     0.669,
+     0.745,
+     0.834,
+     0.886
+    ],
+    [
+     0.46,
+     0.51,
+     0.54,
+     0.612,
+     0.678,
+     0.752,
+     0.837,
+     0.887
+    ],
+    [
+     0.456,
+     0.483,
+     0.529,
+     0.603,
+     0.67,
+     0.747,
+     0.835,
+     0.887
+    ],
+    [
+     0.463,
+     0.499,
+     0.536,
+     0.605,
+     0.67,
+     0.746,
+     0.836,
+     0.89
+    ],
+    [
+     0.459,
+     0.498,
+     0.536,
+     0.606,
+     0.671,
+     0.748,
+     0.838,
+     0.891
+    ]
+   ],
+   "exploitability_at_100": [
+    2.275,
+    2.278,
+    2.316,
+    2.407,
+    2.316,
+    2.347,
+    2.371,
+    2.375
    ]
   }
  }
