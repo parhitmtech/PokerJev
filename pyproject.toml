@@ -19,6 +19,8 @@ dependencies = [
 dev = ["pytest>=8", "ruff>=0.6"]
 # The Triton kernels (Linux; on Windows, the community triton-windows build runs the interpreter tests).
 gpu = ["triton>=3.0; platform_system == 'Linux'"]
+# Phase 4: language-model post-training (LoRA). Tested with transformers 5.25.
+llm = ["transformers>=5.25,<5.40", "peft>=0.17", "accelerate>=1.0"]
 
 [project.scripts]
 pokerjev-eval = "pokerjev.arena.cli:main"
