@@ -108,11 +108,23 @@ class PokerGame:
         self.raises_this_round = 0
 
         self.post_blinds()
+        # The bet to match is what was actually posted: a big blind all-in for less than the blind sets a lower bar.
+        self.current_bet = max(p.current_bet for p in self.players)
         self.deal_hole_cards()
         if self.num_players == 2:
             self.current_player = self.sb_pos
         else:
             self.current_player = (self.dealer_position + 3) % self.num_players
+
+        # A blind can put a short stack all-in. Then nobody acts unless the one player left who can act still owes
+        # chips (calls or folds); otherwise the board runs out. (Before, an all-in small blind was left "to act"
+        # with no legal actions, and the hand could never finish.)
+        can_act = self._can_act()
+        if len(can_act) < self.num_players:
+            if len(can_act) == 1 and self.current_bet > can_act[0].current_bet:
+                self.current_player = can_act[0].player_id
+            elif len(can_act) <= 1:
+                self.run_out_board()
 
     def post_blinds(self):
         for pos, amount, name in ((self.sb_pos, self.small_blind, "Small Blind"), (self.bb_pos, self.big_blind, "Big Blind")):

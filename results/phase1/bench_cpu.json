@@ -1,0 +1,100 @@
+{
+  "environment": {
+    "device": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",
+    "torch": "2.15.0+cpu",
+    "python": "3.13.6",
+    "threads": 16
+  },
+  "evaluators": [
+    {
+      "evaluator": "reference (python)",
+      "batch": 256,
+      "seconds": 0.02184339999985241,
+      "hands_per_s": 11719.787212692609
+    },
+    {
+      "evaluator": "legacy torch (21 subsets)",
+      "batch": 256,
+      "seconds": 0.01737760000014532,
+      "hands_per_s": 14731.608507380719
+    },
+    {
+      "evaluator": "eval7 torch",
+      "batch": 256,
+      "seconds": 0.0008743999997022911,
+      "hands_per_s": 292772.18674194976
+    },
+    {
+      "evaluator": "reference (python)",
+      "batch": 4096,
+      "seconds": 0.16461279999930412,
+      "hands_per_s": 12149.723472345133
+    },
+    {
+      "evaluator": "legacy torch (21 subsets)",
+      "batch": 4096,
+      "seconds": 0.08512740000060148,
+      "hands_per_s": 48116.11772438791
+    },
+    {
+      "evaluator": "eval7 torch",
+      "batch": 4096,
+      "seconds": 0.002842699999746401,
+      "hands_per_s": 1440883.6670649054
+    },
+    {
+      "evaluator": "legacy torch (21 subsets)",
+      "batch": 65536,
+      "seconds": 0.3802912999999535,
+      "hands_per_s": 172331.05253790453
+    },
+    {
+      "evaluator": "eval7 torch",
+      "batch": 65536,
+      "seconds": 0.01699189999999362,
+      "hands_per_s": 3856896.5212851185
+    },
+    {
+      "evaluator": "legacy torch (21 subsets)",
+      "batch": 1048576,
+      "seconds": 7.013216100000136,
+      "hands_per_s": 149514.28632007784
+    },
+    {
+      "evaluator": "eval7 torch",
+      "batch": 1048576,
+      "seconds": 0.4817745999998806,
+      "hands_per_s": 2176486.6807014314
+    }
+  ],
+  "engines": [
+    {
+      "engine": "PokerGame (python)",
+      "batch": 1,
+      "hands": 2000,
+      "seconds": 0.22990710000067338,
+      "hands_per_s": 8699.165880454071
+    },
+    {
+      "engine": "BatchedHoldem",
+      "batch": 1024,
+      "hands": 1024,
+      "seconds": 0.02416590000029828,
+      "hands_per_s": 42373.75806352591
+    },
+    {
+      "engine": "BatchedHoldem",
+      "batch": 16384,
+      "hands": 16384,
+      "seconds": 0.13183250000020053,
+      "hands_per_s": 124278.91453150839
+    },
+    {
+      "engine": "BatchedHoldem",
+      "batch": 262144,
+      "hands": 262144,
+      "seconds": 1.0232403999998496,
+      "hands_per_s": 256190.04097183666
+    }
+  ]
+}

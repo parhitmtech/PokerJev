@@ -60,6 +60,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install -e ".[dev]"
+      - name: Install Triton (Linux; its kernels run in interpreter mode without a GPU)
+        if: runner.os == 'Linux'
+        run: pip install -e ".[dev,gpu]"
       - run: pytest -q
       - name: Arena smoke test
         run: pokerjev-eval legacy-play equity-tag --pairs 20 --workers 2
