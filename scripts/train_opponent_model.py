@@ -33,6 +33,8 @@ def main():
     ap.add_argument("--safety", type=float, default=0.0, help="weight of the equilibrium in the target")
     ap.add_argument("--objective", choices=["imitation", "value"], default="imitation",
                     help="imitation: cross-entropy to the best response; value: maximize the exact expected value")
+    ap.add_argument("--kl", type=float, default=0.0,
+                    help="value objective: weight of KL(model || smoothed equilibrium), in chips per nat")
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--d", type=int, default=128)
     ap.add_argument("--encoder-layers", type=int, default=4)
@@ -41,6 +43,8 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
+    if args.kl and args.objective != "value":
+        ap.error("--kl applies to the value objective only (imitation's safety weight is --safety)")
 
     device = torch.device(args.device)
     args.out.mkdir(parents=True, exist_ok=True)
@@ -65,8 +69,8 @@ def main():
     start = time.perf_counter()
     for step in range(1, args.steps + 1):
         batch = make_batch(args.episodes, args.hands, args.queries, device, gen, safety=args.safety,
-                           objective=args.objective)
-        loss = loss_fn(model, batch, args.objective)
+                           objective=args.objective, kl=args.kl)
+        loss = loss_fn(model, batch, args.objective, kl=args.kl)
         opt.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
