@@ -84,3 +84,30 @@ def test_a_short_training_run_learns_to_exploit_a_fixed_opponent():
         opt.step()
     r = evaluate(model, pop.archetype_styles(["maniac"]), [0, 8], "cpu", repeats=2)
     assert r["captured"][0][0] > 0.5  # most of the gap between the equilibrium and the best response
+
+
+def test_value_batches_are_consistent_with_the_best_response():
+    b = make_batch(8, 10, 32, "cpu", torch.Generator().manual_seed(5), objective="value")
+    legal = b.legal
+    vals = b.values.masked_fill(~legal, float("-inf"))
+    spread = vals.amax(-1) - b.values.masked_fill(~legal, float("inf")).amin(-1)
+    assert torch.all(spread > 0)  # every query is informative
+    unique = (vals >= vals.amax(-1, keepdim=True) - 1e-9).sum(-1) == 1
+    best_by_value = vals.argmax(-1)
+    best_by_target = b.target.argmax(-1)
+    assert torch.equal(best_by_value[unique], best_by_target[unique])  # the values point at the best response
+
+
+def test_a_short_value_objective_run_learns_to_exploit_a_fixed_opponent():
+    torch.manual_seed(0)
+    gen = torch.Generator().manual_seed(0)
+    model = OpponentModel(d=32, encoder_layers=1, decoder_layers=1, max_hands=8)
+    opt = torch.optim.AdamW(model.parameters(), lr=3e-3)
+    maniac = pop.archetype_styles(["maniac"]).repeat(16, 1)
+    for _ in range(150):
+        loss = loss_fn(model, make_batch(16, 8, 32, "cpu", gen, styles=maniac, objective="value"), "value")
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+    r = evaluate(model, pop.archetype_styles(["maniac"]), [0, 8], "cpu", repeats=2)
+    assert r["captured"][0][0] > 0.5
