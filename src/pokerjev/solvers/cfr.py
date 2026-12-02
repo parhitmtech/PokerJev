@@ -167,14 +167,15 @@ def best_response_value(game: LimitGame, strategies: List[np.ndarray], player: i
     """What ``player`` wins per game, in chips, by best-responding to ``strategies`` of the other player."""
     r0, r1 = game.initial_reach()
     v0, v1 = _values(game, game.root, r0, r1, strategies, best_responder=player)
-    return float((v0 if player == 0 else v1).sum())
+    # Counterfactual values exclude the player's own reach; weight each hand by its starting probability.
+    return float(r0 @ v0) if player == 0 else float(r1 @ v1)
 
 
 def expected_value(game: LimitGame, strategies: List[np.ndarray]) -> float:
     """Player 0's expected winnings per game when both players follow ``strategies``."""
     r0, r1 = game.initial_reach()
     v0, _ = _values(game, game.root, r0, r1, strategies)
-    return float(v0.sum())
+    return float(r0 @ v0)
 
 
 def exploitability(game: LimitGame, strategies: List[np.ndarray]) -> float:
@@ -188,12 +189,11 @@ def uniform_strategy(game: LimitGame) -> List[np.ndarray]:
 
 def strategy_table(game: LimitGame, strategies: List[np.ndarray]) -> Dict[str, Dict[str, Dict[str, float]]]:
     """``{history: {card: {action: probability}}}`` for reading and saving a strategy."""
-    names = "JQKA"
     out = {}
     for node in game.decision_nodes:
         rows = {}
         for c in range(game.n_cards):
-            rows[f"{names[game.rank(c)]}{c % game.suits if game.suits > 1 else ''}"] = {
+            rows[game.card_label(c)] = {
                 a: round(float(p), 6) for a, p in zip(node.actions, strategies[node.index][c])
             }
         out[f"P{node.player}:{node.history or '(root)'}"] = rows

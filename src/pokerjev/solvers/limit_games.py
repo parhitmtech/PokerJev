@@ -58,6 +58,10 @@ class LimitGame:
     def rank(self, card: int) -> int:
         return card // self.suits
 
+    def card_label(self, card: int) -> str:
+        """J, Q, K (Kuhn); J0, J1, ... with the suit (Leduc)."""
+        return "JQKA"[self.rank(card)] + (str(card % self.suits) if self.suits > 1 else "")
+
     # ------------------------------------------------------------------ tree
 
     def _build_round(self, rnd, history, contrib, board, actions_so_far="", raises=0):
