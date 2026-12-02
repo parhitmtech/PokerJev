@@ -27,7 +27,8 @@ rebuilt in phases:
     of the gap between equilibrium play and the best response to 89% after 100 hands, all measured exactly.
   - A Bayes-optimal baseline captures 71% → 94%. Trained to maximize its exact value instead of imitating best
     responses, the transformer matches it: 70% → 94%, within 1.6 points at every history length.
-  - A safety weight traces the trade-off between exploiting and being exploitable.
+  - A safety weight traces the trade-off between exploiting and being exploitable. A KL penalty toward the
+    equilibrium, shaped by value, beats mixing the equilibrium in: 74% vs 64% captured at the same exploitability.
   - [docs/PHASE3_REPORT.md](docs/PHASE3_REPORT.md)
 - **Next:** LLM post-training with solver-graded rewards and a public release (Phase 4). See
   [docs/ROADMAP.md](docs/ROADMAP.md).

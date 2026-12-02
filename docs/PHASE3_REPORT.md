@@ -18,10 +18,12 @@ Phase 3 answers this on Leduc hold'em, where every quantity is exact rather than
 | **A Bayes-optimal reference** | Exact Bayesian inference over the style space, followed by the best reply to the posterior, captures 71% with no history and 94% after 100 hands. The transformer trained by imitation approaches it as history grows: 25 points behind at 0 hands, 11 at 20, 5 at 100. |
 | **The objective was the gap** | Trained instead to maximize its exact expected value against the hidden opponent, the same transformer captures **70%** with no history and **94%** after 100 hands, within 1.6 points of Bayes at every length. One forward pass replaces inference over 2,916 styles. A control run of imitation with the same number of training queries is unchanged at 46% → 89%. |
 | **The safety trade-off** | Mixing the equilibrium into the training target with weight λ trades exploitation for robustness. At 100 hands: 89% captured at an exploitability of 2.38 chips per hand (λ = 0), down to 15% at 0.44 (λ = 0.75). |
+| **A better trade-off** | Training the value objective with a KL penalty toward the equilibrium moves the frontier out where exploitation is strongest: 74% captured at an exploitability of 1.83, against 62% for the value model mixed with the equilibrium at 1.78. At low exploitability every method gives about the same. |
 | **Adapting has a cost** | Against an opponent that cannot be exploited (the equilibrium), the adaptive methods lose a little, and every model becomes *more* exploitable as it adapts. |
 
 Raw data: [results/phase3/](../results/phase3/): `comparison.json`, `comparison_value.json` (the value-objective
-run), `comparison_imitation64.json` (the 64-query imitation control) and `training_curves.json`.
+run), `comparison_imitation64.json` (the 64-query imitation control), `comparison_value_safety.json` (the safety
+trade-off: KL runs and mixing) and `training_curves.json`.
 
 ## Setup
 
@@ -62,7 +64,7 @@ random, while a best response wins 0.5–2.7. Closing that gap is the task.
   - Where the queries come from: half from hands where the learner plays the equilibrium, half where it plays the
     best response. Without the second half, decisions that only best-response play reaches would never be trained.
   - 32 queries per opponent, plus one control run at λ = 0 with 64.
-- **Value objective** (the follow-up):
+- **Value objective** (the follow-ups):
   - Loss: `−Σₐ π(a) · (Q(a) − mean Q)`, where `Q(a)` is the exact counterfactual value of action `a` against the
     hidden opponent at that information set. Subtracting the mean over legal actions is a baseline; it does not
     change the optimum.
@@ -70,6 +72,12 @@ random, while a best response wins 0.5–2.7. Closing that gap is the task.
     posterior-weighted value: the Bayes-optimal reply, not a blend of best responses.
   - Queries are drawn uniformly over decisions where the action values differ, since only those carry a gradient.
     64 per opponent.
+  - **Safety, by a KL penalty:** add `β · KL(π ‖ reference)`, with β in chips per nat. The reference is the
+    equilibrium mixed with 5% uniform play over legal actions, so that the penalty stays finite when the model plays
+    an action the equilibrium never does. The minimizer is `π ∝ reference · exp(Q / β)`: the model leaves the
+    equilibrium most where leaving it is worth most. With the penalty, queries are drawn over *all* decisions, so it
+    also reaches decisions whose values are equal, where an adversary could otherwise exploit untrained play.
+  - β ∈ {0.01, 0.03, 0.1, 0.3}. A check with the opponent known placed these across the whole frontier.
 - **Run:** 20,000 steps on one A100 per run, about 70 minutes each.
 
 ### The baselines
@@ -112,6 +120,39 @@ trained by imitation. Every method is scored on the same opponents and histories
 | **Bayes** | **71%** | **73%** | **75%** | **79%** | **82%** | **86%** | **91%** | **94%** | 2.76 |
 | MAP | 59% | 36% | 45% | 58% | 68% | 78% | 88% | 93% | 2.83 |
 | Equilibrium | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0.00002 |
+
+### The safety trade-off
+
+Every strategy below is scored at 100 hands on the held-out opponents. Two ways to trade exploitation for safety:
+
+- **Mixing:** play `(1 − m) · strategy + m · equilibrium` at every decision, with no retraining. For the imitation
+  objective this is exactly the optimum of training with safety weight λ = m, and it lands on the trained λ runs:
+  59.0% at 1.61 against 59.1% at 1.60 (λ = 0.25), 34.5% at 0.98 against 34.5% at 0.97 (λ = 0.5), and 15.0% at 0.45
+  against 14.9% at 0.44 (λ = 0.75).
+- **The KL penalty** (value objective only), trained at four strengths.
+
+Captured / exploitability (chips per hand):
+
+| Method | Unmixed | Mixed 0.25 | Mixed 0.5 | Mixed 0.75 |
+|---|---|---|---|---|
+| Value objective | 93.7% / 2.63 | 62.2% / 1.78 | 36.4% / 1.08 | 15.8% / 0.50 |
+| Value + KL, β = 0.01 | **88.1% / 2.22** | 58.1% / 1.51 | 33.8% / 0.92 | 14.5% / 0.42 |
+| Value + KL, β = 0.03 | **73.5% / 1.83** | **48.1% / 1.24** | 27.8% / 0.74 | 11.9% / 0.34 |
+| Value + KL, β = 0.1 | 46.2% / 1.28 | 30.3% / 0.88 | 17.5% / 0.53 | 7.5% / 0.25 |
+| Value + KL, β = 0.3 | 14.4% / 0.72 | 9.9% / 0.52 | 6.0% / 0.33 | 2.7% / 0.16 |
+| Imitation (λ = 0) | 89.1% / 2.38 | 59.0% / 1.61 | 34.5% / 0.98 | 15.0% / 0.45 |
+| Bayes | 94.4% / 2.76 | 62.6% / 1.89 | 36.6% / 1.17 | 15.9% / 0.54 |
+
+At matched exploitability: each method's best captured share, interpolating linearly between its points (the KL column
+uses every KL run, mixed or not; the equilibrium is the point at the origin):
+
+| Exploitability | Value + KL (best) | Imitation, λ | Value, mixed | Bayes, mixed |
+|---:|---:|---:|---:|---:|
+| 2.22 | **88%** (β = 0.01) | 83% | 79% | 75% |
+| 1.83 | **74%** (β = 0.03) | 68% | 64% | 60% |
+| 1.24 | **48%** (β = 0.03, mixed 0.25) | 45% | 42% | 39% |
+| 0.92 | 34% (β = 0.01, mixed 0.5) | 33% | 31% | 28% |
+| 0.50 | 17% | 17% | 16% | 15% |
 
 ### Named archetypes
 
@@ -185,7 +226,25 @@ it creeps up to 93.7% by step 15,000 and is flat after that.
      every length (46% → 89%), with the same exploitability (1.76 → 2.37). Doubling the training signal does nothing
      for imitation; changing what it optimizes closes the gap.
 
-6. **A learned model can match exact inference.** On this population the value-trained transformer is within 1.6
+6. **Shaping the safety penalty by value beats mixing where exploitation is strong.**
+   - Mixing gives up the same share of every deviation from the equilibrium. The KL penalty keeps the deviations
+     that are worth most: at exploitability 1.83 it captures 74% of the gap, against 68% for imitation's λ and 64%
+     for the value model mixed. The KL models, with or without some mixing, make up most of the frontier between
+     exploitability 0.7 and 2.3.
+   - The gain shrinks toward the safe end. Below an exploitability of about 1, every method captures about a third
+     of the gap per chip, and β = 0.3 alone (14% at 0.72) is worse than mixing (16% at 0.50). Two reasons:
+     - At large β the model must learn a strategy close to the reference with small, exact deviations, and its
+       errors cost exploitability without earning anything: with no history it captures nothing (−0.5%) at an
+       exploitability of 0.56.
+     - The 5% uniform smoothing alone makes the reference exploitable by 0.17.
+   - The check with the opponent known predicted a larger gain from the penalty in the middle of the frontier (56%
+     against 39% for mixing, at 1.27) than the learned models show (48% against 42%, at 1.24). Learning the right deviations
+     from a short history is harder than computing them for a known opponent.
+   - Mixed with the equilibrium, Bayes is slightly *more* exploitable than the value-trained transformer at the same
+     captured share (62.6% at 1.89 against 62.2% at 1.78). Its pure best reply to the posterior is more extreme than
+     the transformer's nearly identical, slightly smoother strategy.
+
+7. **A learned model can match exact inference.** On this population the value-trained transformer is within 1.6
    points of Bayes at every history length, from one forward pass. Bayes needs the likelihood of every past hand
    under 2,916 styles and a best response to their mixture. The transformer does not need the opponent space to be
    small enough to enumerate, which is what will matter beyond Leduc.
@@ -209,10 +268,8 @@ The numbers above are from the corrected run. The transformer's numbers were ide
 
 ## Next steps
 
-- **The value objective with a safety weight.** Penalize distance from the equilibrium to trace the
-  exploitation-safety frontier for the value-trained model, as λ did for imitation.
-- **Bayes with a safety weight.** Mixing the equilibrium into the Bayes reply would put Bayes on the same frontier as
-  the transformers, which would make the comparison complete.
+- **A safer reference for the KL penalty.** Smaller smoothing (1% makes the reference exploitable by 0.03 instead of
+  0.17), or a penalty on the model's exact exploitability, which the solver can differentiate through on Leduc.
 - **Adaptive histories.** In these histories the learner always played the equilibrium. The next step is histories
   generated by the model's own adaptive play.
 - **Beyond Leduc.** The method carries to river subgames of PokerJev's hold'em (Phase 2's solver), where the Bayesian
