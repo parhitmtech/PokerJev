@@ -111,3 +111,42 @@ def test_a_short_value_objective_run_learns_to_exploit_a_fixed_opponent():
         opt.step()
     r = evaluate(model, pop.archetype_styles(["maniac"]), [0, 8], "cpu", repeats=2)
     assert r["captured"][0][0] > 0.5
+
+
+def test_kl_batches_carry_the_smoothed_equilibrium_and_cover_every_decision():
+    b = make_batch(8, 10, 64, "cpu", torch.Generator().manual_seed(6), objective="value", kl=0.1)
+    assert b.reference is not None
+    assert torch.all(b.reference[b.legal] > 0) and torch.all(b.reference[~b.legal] == 0)
+    assert torch.allclose(b.reference.sum(-1), torch.ones(8, 64))
+
+
+def test_kl_penalty_is_the_value_loss_plus_the_divergence_from_the_reference():
+    torch.manual_seed(0)
+    model = OpponentModel(d=32, encoder_layers=1, decoder_layers=1, max_hands=10)
+    b = make_batch(4, 10, 16, "cpu", torch.Generator().manual_seed(7), objective="value", kl=0.3)
+    with torch.no_grad():
+        p = model(b.context, b.length, b.queries, b.legal).exp()
+        kl = torch.where(b.legal, p * (p.clamp_min(1e-30).log() - b.reference.clamp_min(1e-30).log()), 0.0).sum(-1)
+        expected = loss_fn(model, b, "value") + 0.3 * kl.mean()
+        assert torch.allclose(loss_fn(model, b, "value", kl=0.3), expected, atol=1e-6)
+        assert torch.all(kl >= -1e-6)
+
+
+def test_a_large_kl_weight_keeps_the_model_near_the_equilibrium():
+    torch.manual_seed(0)
+    gen = torch.Generator().manual_seed(0)
+    maniac = pop.archetype_styles(["maniac"])
+    scores = {}
+    for kl in (0.0, 10.0):
+        model = OpponentModel(d=32, encoder_layers=1, decoder_layers=1, max_hands=8)
+        opt = torch.optim.AdamW(model.parameters(), lr=3e-3)
+        for _ in range(150):
+            loss = loss_fn(model, make_batch(16, 8, 32, "cpu", gen, styles=maniac.repeat(16, 1), objective="value",
+                                             kl=kl), "value", kl=kl)
+            opt.zero_grad()
+            loss.backward()
+            opt.step()
+        r = evaluate(model, maniac, [0, 8], "cpu", repeats=2)
+        scores[kl] = (r["captured"][0][0], r["exploitability"][0][0])
+    assert scores[10.0][0] < scores[0.0][0]  # it exploits less
+    assert scores[10.0][1] < scores[0.0][1]  # and is less exploitable

@@ -9,6 +9,10 @@ Methods:
 * **MAP:** the best response to the single most likely grid style;
 * **equilibrium:** ignores the history entirely.
 
+``--mix 0.25 0.5 0.75`` also scores each transformer and Bayes with the equilibrium mixed into its strategy,
+``(1 - m) * strategy + m * equilibrium`` at every decision: the safety trade-off without retraining. (For the
+imitation objective, that is the optimum of training with safety weight ``m``.)
+
 All are scored on the same opponents (``opponents/evaluation.py``) and the same histories (same device and seed).
 Captured 1.0 is the oracle best response, which knows the opponent's strategy exactly.
 """
@@ -38,6 +42,18 @@ def load_model(path: Path, device) -> OpponentModel:
     return model.eval()
 
 
+def cached(policy_at):
+    """Remember a method's strategy per history length, so its mixed variants reuse it (the histories are the same
+    for every method)."""
+    memo = {}
+
+    def at(history, context, n):
+        if n not in memo:
+            memo[n] = policy_at(history, context, n)
+        return memo[n]
+    return at
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", nargs="*", default=[], help="run directories (globs allowed) holding model.pt")
@@ -46,6 +62,8 @@ def main():
     ap.add_argument("--max-hands", type=int, default=max(EVAL_LENGTHS))
     ap.add_argument("--no-baselines", action="store_true", help="score only the transformers (the baselines' results "
                     "for the same histories are in results/phase3/comparison.json)")
+    ap.add_argument("--mix", type=float, nargs="*", default=[],
+                    help="also score each transformer and Bayes mixed with the equilibrium at these weights")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args()
     device = torch.device(args.device)
@@ -53,7 +71,7 @@ def main():
     styles = evaluation_styles()
     k = max(lengths)
 
-    methods = {}
+    methods, mixed = {}, {}
     for pattern in args.runs:
         for run in sorted(glob.glob(pattern)):
             ckpt = Path(run) / "model.pt"
@@ -63,13 +81,24 @@ def main():
             model = load_model(ckpt, device)
             cfg = json.loads((Path(run) / "config.json").read_text())
             label = f"{Path(run).name}, {cfg.get('objective', 'imitation')}, safety {cfg.get('safety', '?')}"
-            methods[f"transformer ({label})"] = (
+            if cfg.get("kl"):
+                label += f", kl {cfg['kl']}"
+            name = f"transformer ({label})"
+            methods[name] = cached(
                 lambda h, ctx, n, m=model: model_profile(m, ctx, torch.full((ctx.shape[0],), n, device=device)))
+            mixed[name] = methods[name]
     if not args.no_baselines:
-        methods["Bayes (posterior over 2,916 styles)"] = bayes_policy_fn(BayesOpponentModel(device=device), k)
+        methods["Bayes (posterior over 2,916 styles)"] = cached(bayes_policy_fn(BayesOpponentModel(device=device), k))
+        mixed["Bayes"] = methods["Bayes (posterior over 2,916 styles)"]
         methods["MAP (best response to the most likely style)"] = bayes_policy_fn(
             BayesOpponentModel(device=device, use_map=True), k)
         methods["equilibrium"] = lambda h, ctx, n: [t.expand(ctx.shape[0], -1, -1) for t in equilibrium_tables(device)]
+
+    eq = equilibrium_tables(device)
+    for name, base in mixed.items():
+        for m in args.mix:
+            methods[f"{name}, mixed {m}"] = (
+                lambda h, ctx, n, base=base, m=m: [(1 - m) * t + m * e for t, e in zip(base(h, ctx, n), eq)])
 
     results = {}
     for name, policy_at in methods.items():
@@ -86,6 +115,13 @@ def main():
     args.out.write_text(json.dumps({"environment": env, "lengths": lengths, "repeats": args.repeats,
                                     "methods": results}, indent=2) + "\n")
     print(f"wrote {args.out}")
+    # Held-out results only (captured and exploitability per length), for a short paste when there are many methods.
+    print("=== held-out results (captured, exploitability per length) ===")
+    for name, summary in results.items():
+        h = summary["held_out"]
+        print(json.dumps({name: {"captured": [round(c, 4) for c in h["captured"]],
+                                 "exploitability": [round(x, 4) for x in h["exploitability"]]}},
+                         separators=(",", ":"), ensure_ascii=False))
     # The same results, one compact line per method, for copying out of a terminal whose scrollback is short.
     print("=== compact results (one line per method) ===")
     print(json.dumps({"environment": env, "lengths": lengths, "repeats": args.repeats}, separators=(",", ":")))

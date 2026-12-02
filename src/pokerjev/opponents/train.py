@@ -73,23 +73,42 @@ class Batch:
     legal: torch.Tensor  # [E, Q, 3]
     target: torch.Tensor  # [E, Q, 3]
     values: torch.Tensor | None = None  # [E, Q, 3]: counterfactual action values (the "value" objective)
+    reference: torch.Tensor | None = None  # [E, Q, 3]: the smoothed equilibrium (the value objective's KL penalty)
 
 
 OBJECTIVES = ("imitation", "value")
+KL_SMOOTHING = 0.05  # the KL penalty's reference: the equilibrium mixed with this much uniform play over legal actions
+
+
+def smoothed_equilibrium(game, device, eps: float = KL_SMOOTHING) -> torch.Tensor:
+    """``(1 - eps) * equilibrium + eps * uniform`` over each decision's legal actions, ``[nodes, cards, 3]`` by
+    action code. Smoothing gives every legal action some mass, so the penalty ``KL(pi || reference)`` stays finite
+    when the model plays an action the equilibrium never does."""
+    d = len(game.decision_nodes)
+    legal = query_tokens(game, torch.arange(d, device=device), torch.zeros(d, dtype=torch.long, device=device))[1]
+    legal = legal[:, None, :].double()
+    eq = by_code(game, equilibrium_tables(device))[:, 0]
+    return ((1 - eps) * eq + eps * legal / legal.sum(-1, keepdim=True)) * legal
 
 
 def make_batch(episodes: int, hands: int, queries: int, device, generator: torch.Generator,
                styles: torch.Tensor | None = None, query_hands: int = 4, safety: float = 0.0,
-               objective: str = "imitation") -> Batch:
+               objective: str = "imitation", kl: float = 0.0) -> Batch:
     """``safety`` mixes the equilibrium into the target, ``(1 - safety) * best response + safety * equilibrium``,
     trading exploitation of the opponent for robustness against being exploited.
 
     ``objective="value"`` also returns each query's counterfactual action values, and samples queries uniformly
     over every (decision node, card) instead of from played hands. The values already weight each decision by how
     likely the opponent and chance are to reach it, so uniform sampling gives each decision its right weight;
-    sampling from play would count that likelihood twice."""
+    sampling from play would count that likelihood twice.
+
+    ``kl > 0`` (value objective only) adds the smoothed equilibrium per query for the KL penalty, and samples queries
+    uniformly over *every* (decision node, card): the penalty must reach decisions whose values do not differ too,
+    or the model's play there, which an adversary can use, would be left untrained."""
     if objective not in OBJECTIVES:
         raise ValueError(f"objective must be one of {OBJECTIVES}")
+    if kl and objective != "value":
+        raise ValueError("the KL penalty applies to the value objective only")
     game = pop.game()
     styles = pop.sample_styles(episodes, generator) if styles is None else styles
     e = styles.shape[0]
@@ -131,6 +150,8 @@ def make_batch(episodes: int, hands: int, queries: int, device, generator: torch
         hi = coded_q.masked_fill(~legal_all[:, None, None, :], float("-inf")).amax(-1)
         informative = (hi - lo > 1e-12).permute(1, 0, 2).reshape(e, -1)  # [E, D * cards]
         informative[informative.sum(1) == 0] = True  # (never happens in Leduc; keeps multinomial valid)
+        if kl:
+            informative[:] = True
         pick = torch.multinomial(informative.double(), queries, replacement=True, generator=sim_gen)
         q_node, q_card = pick // game.n_cards, pick % game.n_cards
     else:
@@ -140,27 +161,37 @@ def make_batch(episodes: int, hands: int, queries: int, device, generator: torch
         q_card = cards_mine.gather(1, pick)
     tokens, legal = query_tokens(game, q_node, q_card)
     ep_index = torch.arange(e, device=device).unsqueeze(1).expand_as(q_node)
-    values = None
+    values = reference = None
     if objective == "value":
         # Scaled by the number of cards so a decision's values are in chips given the learner's own card.
         values = (by_code(game, q_values)[q_node, ep_index, q_card] * game.n_cards).float()
-    return Batch(context, length, tokens, legal, target[q_node, ep_index, q_card].float(), values)
+        if kl:
+            reference = smoothed_equilibrium(game, device)[q_node, q_card].float()
+    return Batch(context, length, tokens, legal, target[q_node, ep_index, q_card].float(), values, reference)
 
 
-def loss_fn(model: OpponentModel, batch: Batch, objective: str = "imitation") -> torch.Tensor:
+def loss_fn(model: OpponentModel, batch: Batch, objective: str = "imitation", kl: float = 0.0) -> torch.Tensor:
     """``imitation``: cross-entropy to the target strategy. Its minimizer, given a history, is the posterior
     *average of best responses*.
 
     ``value``: minus the expected counterfactual value of the model's strategy, ``-sum_a pi(a) Q(a)``, with each
     query's mean legal value subtracted (a baseline that does not move the optimum). Its minimizer, given a history,
     is the action with the highest *posterior-weighted* value: the best response to the posterior, as in the Bayesian
-    baseline (with best-response play assumed after the current decision)."""
+    baseline (with best-response play assumed after the current decision).
+
+    ``kl`` (value objective) adds ``kl * KL(pi || smoothed equilibrium)``, in chips per nat. Its minimizer is
+    ``pi ∝ reference * exp(Q / kl)``: the model leaves the equilibrium most where leaving it is worth most, instead
+    of mixing it in uniformly as the imitation safety weight does."""
     logp = model(batch.context, batch.length, batch.queries, batch.legal)
     if objective == "value":
         legal = batch.legal.float()
         baseline = (batch.values * legal).sum(-1, keepdim=True) / legal.sum(-1, keepdim=True)
         advantage = (batch.values - baseline) * legal
-        return -(logp.exp() * advantage).sum(-1).mean()
+        loss = -(logp.exp() * advantage).sum(-1).mean()
+        if kl:
+            log_ratio = torch.where(batch.legal, logp - batch.reference.clamp_min(1e-30).log(), 0.0)
+            loss = loss + kl * (logp.exp() * log_ratio).sum(-1).mean()
+        return loss
     return -(batch.target * torch.where(batch.legal, logp, 0.0)).sum(-1).mean()
 
 
