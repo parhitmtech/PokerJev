@@ -1,0 +1,137 @@
+{
+  "environment": {
+    "device": "NVIDIA A100-SXM4-80GB",
+    "torch": "2.15.0+cu132",
+    "python": "3.14.7"
+  },
+  "pot": 100,
+  "stack": 400,
+  "throughput": [
+    {
+      "solver": "RiverGame (numpy, cpu)",
+      "dtype": "float64",
+      "batch": 1,
+      "s_per_iter": 0.03400102821178734,
+      "subgame_iters_per_s": 29.41087527621662
+    },
+    {
+      "solver": "RiverBatch (cuda)",
+      "dtype": "float64",
+      "batch": 1,
+      "s_per_iter": 0.017829699907451868,
+      "subgame_iters_per_s": 56.0861935529298
+    },
+    {
+      "solver": "RiverBatch (cuda)",
+      "dtype": "float64",
+      "batch": 8,
+      "s_per_iter": 0.018054740503430367,
+      "subgame_iters_per_s": 443.09692506962455
+    },
+    {
+      "solver": "RiverBatch (cuda)",
+      "dtype": "float64",
+      "batch": 32,
+      "s_per_iter": 0.0427051336504519,
+      "subgame_iters_per_s": 749.3244316227864
+    },
+    {
+      "solver": "RiverBatch (cuda)",
+      "dtype": "float64",
+      "batch": 128,
+      "s_per_iter": 0.1527783497236669,
+      "subgame_iters_per_s": 837.8150453353896
+    },
+    {
+      "solver": "RiverBatch (cuda)",
+      "dtype": "float64",
+      "batch": 256,
+      "s_per_iter": 0.2987164791673422,
+      "subgame_iters_per_s": 856.9999241876033
+    },
+    {
+      "solver": "RiverBatch (cuda)",
+      "dtype": "float32",
+      "batch": 1,
+      "s_per_iter": 0.018709820229560137,
+      "subgame_iters_per_s": 53.44786789667138
+    },
+    {
+      "solver": "RiverBatch (cuda)",
+      "dtype": "float32",
+      "batch": 8,
+      "s_per_iter": 0.018192186299711467,
+      "subgame_iters_per_s": 439.7492345451015
+    },
+    {
+      "solver": "RiverBatch (cuda)",
+      "dtype": "float32",
+      "batch": 32,
+      "s_per_iter": 0.024764479789882898,
+      "subgame_iters_per_s": 1292.173317247433
+    },
+    {
+      "solver": "RiverBatch (cuda)",
+      "dtype": "float32",
+      "batch": 128,
+      "s_per_iter": 0.08428419576957821,
+      "subgame_iters_per_s": 1518.6714286262513
+    },
+    {
+      "solver": "RiverBatch (cuda)",
+      "dtype": "float32",
+      "batch": 256,
+      "s_per_iter": 0.16312771197408438,
+      "subgame_iters_per_s": 1569.322568814488
+    },
+    {
+      "solver": "RiverBatch (cuda)",
+      "dtype": "float32",
+      "batch": 512,
+      "s_per_iter": 0.3219370624050498,
+      "subgame_iters_per_s": 1590.372963507444
+    }
+  ],
+  "convergence": {
+    "boards": 128,
+    "dtype": "float32",
+    "curve": [
+      {
+        "iterations": 10,
+        "seconds_solving": 0.9029015135020018,
+        "mean_pct_pot": 9.350520335137844,
+        "max_pct_pot": 11.775069236755371
+      },
+      {
+        "iterations": 50,
+        "seconds_solving": 4.2750242706388235,
+        "mean_pct_pot": 1.1298476066440344,
+        "max_pct_pot": 1.3496347665786743
+      },
+      {
+        "iterations": 100,
+        "seconds_solving": 8.488506741821766,
+        "mean_pct_pot": 0.4291508812457323,
+        "max_pct_pot": 0.503872275352478
+      },
+      {
+        "iterations": 250,
+        "seconds_solving": 21.130526107735932,
+        "mean_pct_pot": 0.1295999027788639,
+        "max_pct_pot": 0.1613166332244873
+      },
+      {
+        "iterations": 500,
+        "seconds_solving": 42.20142356399447,
+        "mean_pct_pot": 0.04967170488089323,
+        "max_pct_pot": 0.07229840755462646
+      },
+      {
+        "iterations": 1000,
+        "seconds_solving": 84.34066897444427,
+        "mean_pct_pot": 0.01789981499314308,
+        "max_pct_pot": 0.02234947681427002
+      }
+    ]
+  }
+}

@@ -1,20 +1,29 @@
 # PokerJev
 
-Heads-up no-limit Texas hold'em as a testbed for decision-making under imperfect information: a game engine,
-hand evaluators checked against a reference, learned and rule-based agents, and an evaluation arena that reports
-win rates with confidence intervals.
+Heads-up no-limit Texas hold'em as a testbed for decision-making under imperfect information. The project has a
+game engine and hand evaluators that run on the GPU, each checked against a simple reference. It has solvers that
+compute equilibria and exact exploitability, and an evaluation arena that reports win rates with confidence
+intervals.
 
-The project started as the EEE 598 final project, which trained an actor-critic agent by self-play REINFORCE.
-**Phase 0** (this release) turned it into a measurable codebase. It audited the original code, fixed the bugs that
-made it play a different game from hold'em, and re-measured the trained agent against fixed opponents.
-The headline result: the shipped network calls with every hand pre-flop, bets after the flop
-regardless of its cards, and never folds, so it loses 973 ± 94 BB/100 to a simple equity bot.
-[docs/PHASE0_REPORT.md](docs/PHASE0_REPORT.md) has the findings and numbers;
-**Phase 1** made the game GPU-native: a Triton hand evaluator at 12.5 billion hands/s and a batched engine at
-24.6 million complete hands/s on an A100, both checked for exact agreement with the reference implementations
-([docs/PHASE1_REPORT.md](docs/PHASE1_REPORT.md), [docs/BENCHMARKS.md](docs/BENCHMARKS.md)); [docs/ROADMAP.md](docs/ROADMAP.md) has
-what comes next: a batched GPU engine with a Triton hand evaluator, CFR+ ground truth, opponent modelling, and LLM
-post-training.
+It started as the EEE 598 final project, which trained an actor-critic agent by self-play REINFORCE, and is being
+rebuilt in phases:
+
+- **Phase 0: foundation.**
+  - Audited the original code and fixed the bugs that made it play a different game from hold'em.
+  - Re-measured the trained agent against fixed opponents. The shipped network calls every hand pre-flop, bets after
+    the flop regardless of its cards, and never folds. It loses 973 ± 94 BB/100 to a simple equity bot.
+  - [docs/PHASE0_REPORT.md](docs/PHASE0_REPORT.md)
+- **Phase 1: GPU-native game.**
+  - A Triton hand evaluator at 12.5 billion hands/s, and a batched engine at 24.6 million complete hands/s, on an
+    A100.
+  - Both agree exactly with the reference implementations.
+  - [docs/PHASE1_REPORT.md](docs/PHASE1_REPORT.md), [docs/BENCHMARKS.md](docs/BENCHMARKS.md)
+- **Phase 2: ground truth.**
+  - CFR+ and exact exploitability for Kuhn, Leduc and river subgames of this game.
+  - On an A100, 512 river subgames are solved at once, 54× one board on the CPU.
+  - [docs/PHASE2_REPORT.md](docs/PHASE2_REPORT.md)
+- **Next:** opponent modelling (Phase 3), then LLM post-training with solver-graded rewards and a public release
+  (Phase 4). See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Install
 
@@ -53,6 +62,25 @@ hand each agent holds exactly what its opponent held in the first. Card luck can
 big blinds per 100 hands (BB/100) for the first agent, with a 95% confidence interval over pairs. Every deck and
 agent seed derives from `(seed, pair index)`, so a run is reproducible exactly.
 
+## Solve games
+
+```bash
+pokerjev-solve leduc --iterations 2000 --out results/leduc.json   # CFR+; --vanilla for plain CFR
+```
+
+```python
+from pokerjev.solvers.cfr import CFRPlus, exploitability
+from pokerjev.solvers.river import RiverGame
+
+game = RiverGame(["Ks", "9d", "5h", "2c", "2s"], pot=100, stack=400)  # both players hold every hand
+solver = CFRPlus(game)
+solver.iterate(400)
+print(exploitability(game, solver.average()))  # chips a perfect adversary would win, per subgame
+```
+
+For many boards at once on a GPU, use `pokerjev.solvers.river_batch.RiverBatch(boards, ..., device="cuda")` with the
+same solver.
+
 ## The game
 
 - Heads-up, blinds 5/10, 1000-chip stacks (100 big blinds) reset every hand.
@@ -71,6 +99,7 @@ src/pokerjev/
   training/    the original REINFORCE trainers: single GPU with a worker pool, and 2-GPU DistributedDataParallel
   agents/      the Agent interface, fixed baselines, the legacy-network agent
   arena/       duplicate matches with confidence intervals; the pokerjev-eval command
+  solvers/     CFR+ and exploitability: Kuhn, Leduc, river subgames (one on CPU, batches on GPU); pokerjev-solve
 scripts/       bench/ (benchmarks, all-hands check), slurm/ (SOL jobs), play_and_train.py, train_ddp.py
 checkpoints/   legacy/: the original trained strategy and value networks
 results/       raw JSON from every reported measurement

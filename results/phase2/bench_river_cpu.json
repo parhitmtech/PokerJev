@@ -1,0 +1,64 @@
+{
+  "environment": {
+    "device": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",
+    "torch": "2.15.0+cpu",
+    "python": "3.13.6"
+  },
+  "pot": 100,
+  "stack": 400,
+  "throughput": [
+    {
+      "solver": "RiverGame (numpy, cpu)",
+      "dtype": "float64",
+      "batch": 1,
+      "s_per_iter": 0.030551740000009885,
+      "subgame_iters_per_s": 32.73135998145037
+    },
+    {
+      "solver": "RiverBatch (cpu)",
+      "dtype": "float64",
+      "batch": 1,
+      "s_per_iter": 0.02964610000041527,
+      "subgame_iters_per_s": 33.731249641132976
+    },
+    {
+      "solver": "RiverBatch (cpu)",
+      "dtype": "float64",
+      "batch": 8,
+      "s_per_iter": 0.401472066666732,
+      "subgame_iters_per_s": 19.926666545996387
+    },
+    {
+      "solver": "RiverBatch (cpu)",
+      "dtype": "float32",
+      "batch": 1,
+      "s_per_iter": 0.023520899999615114,
+      "subgame_iters_per_s": 42.515379939388524
+    },
+    {
+      "solver": "RiverBatch (cpu)",
+      "dtype": "float32",
+      "batch": 8,
+      "s_per_iter": 0.24244256666679576,
+      "subgame_iters_per_s": 32.99750580101269
+    }
+  ],
+  "convergence": {
+    "boards": 4,
+    "dtype": "float32",
+    "curve": [
+      {
+        "iterations": 10,
+        "seconds_solving": 1.326119800000015,
+        "mean_pct_pot": 9.303662776947021,
+        "max_pct_pot": 9.895442962646484
+      },
+      {
+        "iterations": 50,
+        "seconds_solving": 9.654890699999669,
+        "mean_pct_pot": 1.1131823062896729,
+        "max_pct_pot": 1.122292160987854
+      }
+    ]
+  }
+}

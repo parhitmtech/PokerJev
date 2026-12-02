@@ -22,6 +22,7 @@ gpu = ["triton>=3.0; platform_system == 'Linux'"]
 
 [project.scripts]
 pokerjev-eval = "pokerjev.arena.cli:main"
+pokerjev-solve = "pokerjev.solvers.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -7,8 +7,8 @@ phase starts only after that.
 |---|---|---|---|
 | 0 | **Foundation.** Make the existing project measurable. | Package layout, engine tests, fixed baseline opponents, a duplicate-match arena, an audit of the original code, and an honest re-measurement of the trained agent. | Done: [PHASE0_REPORT.md](PHASE0_REPORT.md) |
 | 1 | **GPU-native engine.** | The heads-up engine as batched tensor operations (millions of hands per second); a Triton 7-card hand evaluator, benchmarked against the batched-torch and CPU evaluators. | Done: [PHASE1_REPORT.md](PHASE1_REPORT.md) |
-| 2 | **Ground truth.** | CFR+ on Kuhn and Leduc hold'em and on river subgames of this game; exact exploitability (mbb/hand) for any policy on those games. | Next |
-| 3 | **Opponent modelling.** | A population of agents with distinct styles (equilibrium, loose-passive, maniac, nit, over-bluffer); a transformer pre-trained on their play that infers the opponent in context and best-responds. Measured: exploitation gained after N hands vs. exploitability added. | Planned |
+| 2 | **Ground truth.** | CFR+ on Kuhn and Leduc hold'em and on river subgames of this game; exact exploitability (mbb/hand) for any policy on those games. | Done: [PHASE2_REPORT.md](PHASE2_REPORT.md) |
+| 3 | **Opponent modelling.** | A population of agents with distinct styles (equilibrium, loose-passive, maniac, nit, over-bluffer); a transformer pre-trained on their play that infers the opponent in context and best-responds. Measured: exploitation gained after N hands vs. exploitability added. | Next |
 | 4 | **LLM post-training and release.** | GRPO fine-tuning of a small open LLM with solver-graded rewards (EV loss against equilibrium); a `decide(state, history)` API; models and datasets on the Hugging Face Hub; a playable Space. | Planned |
 
 ## Before claiming novelty
