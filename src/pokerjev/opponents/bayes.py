@@ -12,8 +12,8 @@ The transformer has to learn opponent modelling from data. This baseline does it
    far in the current hand, so the posterior keeps updating within the hand.
 
 Against opponents drawn from the training distribution, this is close to the best any method can do from the same
-history. Grid resolution and the top-``k`` pruning are its only approximations. ``map=True`` gives a simpler variant:
-the best response to the single most likely style.
+history. Its only approximations are the grid and ignoring the last 0.01% of posterior mass. ``use_map=True``
+gives a simpler variant: the best response to the single most likely style.
 """
 
 from __future__ import annotations
@@ -36,7 +36,11 @@ def grid_styles(steps: int = 9, noise_steps: int = 4) -> torch.Tensor:
 
 
 class BayesOpponentModel:
-    def __init__(self, styles: torch.Tensor | None = None, device="cpu", top_k: int = 256, use_map: bool = False):
+    def __init__(self, styles: torch.Tensor | None = None, device="cpu", coverage: float = 0.9999,
+                 top_k: int | None = None, use_map: bool = False):
+        """``coverage``: the reply considers the fewest styles holding this much posterior mass (all 2,916 before
+        any history). ``top_k`` optionally caps that number, trading accuracy for speed on a CPU."""
+        self.coverage = coverage
         from pokerjev.opponents.train import by_code
 
         self.game: LimitGame = pop.game()
@@ -83,15 +87,31 @@ class BayesOpponentModel:
 
     # ------------------------------------------------------------------ acting
 
+    def map_index(self, weights: torch.Tensor) -> int:
+        """The most likely style; ties (a flat posterior, before any history) go to the one nearest the box centre."""
+        centre = torch.tensor([0.0, 0.0, 0.0, pop.NOISE / 2], dtype=self.styles.dtype, device=self.device)
+        distance = ((self.styles - centre) ** 2).sum(-1)
+        top = weights >= weights.max() * (1 - 1e-9)
+        return int(torch.where(top, -distance, float("-inf")).argmax())
+
+    def kept_styles(self, weights: torch.Tensor) -> torch.Tensor:
+        """Indices of the fewest styles covering ``coverage`` of the posterior mass (all of them when it is flat),
+        capped at ``top_k`` if given."""
+        order = torch.argsort(weights, descending=True)
+        mass = torch.cumsum(weights[order], 0)
+        k = int(torch.searchsorted(mass, torch.tensor(self.coverage, dtype=mass.dtype, device=mass.device))) + 1
+        k = min(k, weights.shape[0], self.top_k or weights.shape[0])
+        return order[:k]
+
     def policy(self, weights: torch.Tensor) -> List[torch.Tensor]:
         """The learner's tables for both seats, per node ``[cards, actions]``, against the posterior ``weights``."""
         game = self.game
         if self.use_map:
-            t = int(weights.argmax())
+            t = self.map_index(weights)
             single = [p[t: t + 1] for p in self.profiles]
             br = {s: best_response_policy(game.batched(1, device=self.device), single, s)[0] for s in (0, 1)}
             return [br[node.player][i][0] for i, node in enumerate(game.decision_nodes)]
-        keep = torch.topk(weights, min(self.top_k, weights.shape[0])).indices
+        keep = self.kept_styles(weights)
         w = weights[keep] / weights[keep].sum()
         sub = [p[keep] for p in self.profiles]
         bg = game.batched(keep.shape[0], device=self.device)

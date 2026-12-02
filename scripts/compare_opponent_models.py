@@ -82,6 +82,11 @@ def main():
     args.out.write_text(json.dumps({"environment": env, "lengths": lengths, "repeats": args.repeats,
                                     "methods": results}, indent=2) + "\n")
     print(f"wrote {args.out}")
+    # The same results, one compact line per method, for copying out of a terminal whose scrollback is short.
+    print("=== compact results (one line per method) ===")
+    print(json.dumps({"environment": env, "lengths": lengths, "repeats": args.repeats}, separators=(",", ":")))
+    for name, summary in results.items():
+        print(json.dumps({name: summary}, separators=(",", ":")))
 
 
 if __name__ == "__main__":

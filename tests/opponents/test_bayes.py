@@ -82,3 +82,16 @@ def test_posterior_finds_a_grid_style_and_the_baseline_exploits_it():
     assert abs(float(mean[0]) - 1.0) < 0.5 and abs(float(mean[1]) + 1.5) < 0.5  # aggression and looseness
     r = evaluate_policies(bayes_policy_fn(model, 20), true, [0, 20], "cpu", repeats=1)
     assert r["captured"][1][0] > 0.6
+
+
+def test_a_flat_posterior_keeps_every_style_and_map_picks_the_centre_regression():
+    """Keeping a fixed top-256 of a flat posterior (before any history) kept an arbitrary corner of the grid, and
+    MAP's argmax picked the first grid point; both made the baseline look far weaker with little history."""
+    model = BayesOpponentModel()
+    flat = torch.full((model.styles.shape[0],), 1.0 / model.styles.shape[0], dtype=torch.float64)
+    assert model.kept_styles(flat).shape[0] == model.styles.shape[0]
+    centre = model.styles[model.map_index(flat)]
+    assert torch.allclose(centre[:3], torch.zeros(3, dtype=torch.float64))
+    peaked = torch.zeros_like(flat)
+    peaked[[5, 9]] = torch.tensor([0.99995, 0.00005], dtype=torch.float64)
+    assert model.kept_styles(peaked).tolist() == [5]  # 99.99% of the mass is in one style
