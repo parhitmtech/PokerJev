@@ -25,6 +25,6 @@ PY="$VENV/bin/python"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 "$PY" scripts/train_opponent_model.py --device cuda --steps "${STEPS:-20000}" --objective value --queries 64 \
     --out runs/phase3/value_safety_0.0
-mkdir -p results/phase3
+mkdir -p runs/phase3
 "$PY" scripts/compare_opponent_models.py --runs runs/phase3/value_safety_0.0 --no-baselines --device cuda \
-    --out results/phase3/comparison_value.json
+    --out runs/phase3/comparison_value.json

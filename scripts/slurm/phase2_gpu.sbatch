@@ -5,7 +5,7 @@
 # On SOL, from a clone of the repository:
 #     cd ~/PokerJev && git fetch && git checkout phase2/cfr && git pull     (first time: git clone https://github.com/parhitmtech/PokerJev)
 #     sbatch scripts/slurm/phase2_gpu.sbatch
-# The log lands in phase2-<job id>.out; results in results/phase2/*.json (commit them, or send them over).
+# The log lands in phase2-<job id>.out; results in runs/phase2/*.json (send them over; runs/ is not tracked).
 #SBATCH --job-name=pokerjev-phase2
 #SBATCH --partition=public
 #SBATCH --qos=public
@@ -35,7 +35,7 @@ export TRITON_DEFAULT_FP_FUSION=1  # the kernels are integer-only; this only sil
 
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
 "$PY" -c "import torch, triton; print('torch', torch.__version__, 'cuda', torch.version.cuda, 'triton', triton.__version__)"
-mkdir -p results/phase2
+mkdir -p runs/phase2
 
 echo "== tests =="
 # A failing test is reported at the end but does not stop the benchmark from running.
@@ -43,7 +43,7 @@ tests_ok=0
 "$PY" -m pytest -q || tests_ok=$?
 
 echo "== CFR+ on river subgames =="
-"$PY" scripts/bench/bench_river.py --device cuda --out results/phase2/bench_river_a100.json
+"$PY" scripts/bench/bench_river.py --device cuda --out runs/phase2/bench_river_a100.json
 
 if [ "$tests_ok" -ne 0 ]; then
     echo "SOME TESTS FAILED (see above); the benchmark results were still written."

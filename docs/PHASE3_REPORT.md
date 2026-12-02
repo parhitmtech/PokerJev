@@ -15,11 +15,13 @@ Phase 3 answers this on Leduc hold'em, where every quantity is exact rather than
 | | |
 |---|---|
 | **In-context learning** | A transformer trained across a population of opponent styles learns to read the opponent from history. On held-out opponents it captures **46%** of the gap between equilibrium play (0%) and the oracle best response (100%) with no history, and **89%** after 100 hands. |
-| **A Bayes-optimal reference** | Exact Bayesian inference over the style space, followed by the best reply to the posterior, captures 71% with no history and 94% after 100 hands. The transformer approaches it as history grows: 25 points behind at 0 hands, 11 at 20, 5 at 100. |
+| **A Bayes-optimal reference** | Exact Bayesian inference over the style space, followed by the best reply to the posterior, captures 71% with no history and 94% after 100 hands. The transformer trained by imitation approaches it as history grows: 25 points behind at 0 hands, 11 at 20, 5 at 100. |
+| **The objective was the gap** | Trained instead to maximize its exact expected value against the hidden opponent, the same transformer captures **70%** with no history and **94%** after 100 hands, within 1.6 points of Bayes at every length. One forward pass replaces inference over 2,916 styles. |
 | **The safety trade-off** | Mixing the equilibrium into the training target with weight λ trades exploitation for robustness. At 100 hands: 89% captured at an exploitability of 2.38 chips per hand (λ = 0), down to 15% at 0.44 (λ = 0.75). |
 | **Adapting has a cost** | Against an opponent that cannot be exploited (the equilibrium), the adaptive methods lose a little, and every model becomes *more* exploitable as it adapts. |
 
-Raw data: [results/phase3/](../results/phase3/).
+Raw data: [results/phase3/](../results/phase3/): `comparison.json`, `comparison_value.json` (the value-objective
+run) and `training_curves.json`.
 
 ## Setup
 
@@ -54,11 +56,21 @@ random, while a best response wins 0.5–2.7. Closing that gap is the task.
 ### Training
 
 - **Batches:** 512 opponents, each with a random-length history of 0–100 hands.
-- **Target:** the exact best response to the hidden opponent at each queried decision, optionally mixed with the
-  equilibrium, `(1 − λ) · BR + λ · equilibrium`.
-- **Where the queries come from:** half from hands where the learner plays the equilibrium, half where it plays the
-  best response. Without the second half, decisions that only best-response play reaches would never be trained.
-- **Run:** 20,000 steps on one A100 per λ, about 70 minutes each.
+- **Imitation objective** (the main runs):
+  - Target: the exact best response to the hidden opponent at each queried decision, optionally mixed with the
+    equilibrium, `(1 − λ) · BR + λ · equilibrium`. Loss: cross-entropy.
+  - Where the queries come from: half from hands where the learner plays the equilibrium, half where it plays the
+    best response. Without the second half, decisions that only best-response play reaches would never be trained.
+  - 32 queries per opponent.
+- **Value objective** (the follow-up):
+  - Loss: `−Σₐ π(a) · (Q(a) − mean Q)`, where `Q(a)` is the exact counterfactual value of action `a` against the
+    hidden opponent at that information set. Subtracting the mean over legal actions is a baseline; it does not
+    change the optimum.
+  - Averaged over the opponents consistent with the history, this is maximized by the action with the highest
+    posterior-weighted value: the Bayes-optimal reply, not a blend of best responses.
+  - Queries are drawn uniformly over decisions where the action values differ, since only those carry a gradient.
+    64 per opponent.
+- **Run:** 20,000 steps on one A100 per run, about 70 minutes each.
 
 ### The baselines
 
@@ -86,11 +98,13 @@ random, while a best response wins 0.5–2.7. Closing that gap is the task.
 
 ### Held-out opponents
 
-Captured, by hands of history, and exploitability at 100 hands (chips per hand):
+Captured, by hands of history, and exploitability at 100 hands (chips per hand). Transformers labelled with λ were
+trained by imitation. Every method is scored on the same opponents and histories.
 
 | Method | 0 | 1 | 2 | 5 | 10 | 20 | 50 | 100 | Exploitability |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Transformer, λ = 0 | 46% | 50% | 53% | 61% | 67% | 75% | 84% | **89%** | 2.38 |
+| **Transformer, value objective** | **70%** | **72%** | **74%** | **78%** | **82%** | **86%** | **90%** | **94%** | 2.63 |
+| Transformer, λ = 0 | 46% | 50% | 53% | 61% | 67% | 75% | 84% | 89% | 2.38 |
 | Transformer, λ = 0.25 | 32% | 34% | 36% | 40% | 45% | 50% | 55% | 59% | 1.59 |
 | Transformer, λ = 0.5 | 19% | 21% | 22% | 24% | 26% | 29% | 32% | 35% | 0.97 |
 | Transformer, λ = 0.75 | 9% | 9% | 10% | 11% | 12% | 13% | 14% | 15% | 0.44 |
@@ -102,27 +116,32 @@ Captured, by hands of history, and exploitability at 100 hands (chips per hand):
 
 Captured at 0 / 5 / 20 / 100 hands:
 
-| Opponent | Transformer, λ = 0 | Bayes | MAP |
-|---|---|---|---|
-| Maniac (outside the box) | 44 / 87 / 94 / 97% | 79 / 98 / 98 / 98% | 34 / 98 / 98 / 98% |
-| Over-bluffer (outside) | 51 / 61 / 85 / 93% | 88 / 84 / 91 / 96% | 54 / 64 / 94 / 96% |
-| Calling station (outside) | −101 / −43 / 35 / 89% | −112 / 18 / 85 / 98% | −124 / 88 / 96 / 97% |
-| Nit (outside) | −6 / 22 / 57 / 89% | −9 / 56 / 82 / 95% | 2 / 90 / 91 / 98% |
-| Random (outside) | 57 / 63 / 71 / 78% | 74 / 73 / 80 / 77% | 76 / 58 / 74 / 75% |
+| Opponent | Transformer, value | Transformer, λ = 0 | Bayes | MAP |
+|---|---|---|---|---|
+| Maniac (outside the box) | 90 / 96 / 94 / 96% | 44 / 87 / 94 / 97% | 79 / 98 / 98 / 98% | 34 / 98 / 98 / 98% |
+| Over-bluffer (outside) | 92 / 90 / 91 / 93% | 51 / 61 / 85 / 93% | 88 / 84 / 91 / 96% | 54 / 64 / 94 / 96% |
+| Calling station (outside) | −93 / 20 / 73 / 93% | −101 / −43 / 35 / 89% | −112 / 18 / 85 / 98% | −124 / 88 / 96 / 97% |
+| Nit (outside) | −40 / 33 / 72 / 93% | −6 / 22 / 57 / 89% | −9 / 56 / 82 / 95% | 2 / 90 / 91 / 98% |
+| Random (outside) | 74 / 73 / 79 / 82% | 57 / 63 / 71 / 78% | 74 / 73 / 80 / 77% | 76 / 58 / 74 / 75% |
 
 **What a method wins against the equilibrium**, where a best response wins nothing, in chips per hand at
 0 / 5 / 20 / 100 hands:
 
 | Method | 0 | 5 | 20 | 100 |
 |---|---:|---:|---:|---:|
+| Transformer, value | −0.060 | −0.045 | −0.029 | −0.015 |
 | Transformer, λ = 0 | −0.069 | −0.059 | −0.042 | −0.021 |
 | Bayes | −0.060 | −0.039 | −0.019 | −0.013 |
 | MAP | −0.003 | −0.031 | −0.028 | −0.017 |
 
 ### Training
 
-Training plateaus by about 10,000 of the 20,000 steps. At λ = 0, captured at 100 hands goes 0.852 → 0.884 by step
+Imitation plateaus by about 10,000 of the 20,000 steps. At λ = 0, captured at 100 hands goes 0.852 → 0.884 by step
 10,000, then 0.884 → 0.891 by step 20,000. The other weights are flat after about 10,000 steps too.
+
+The value objective is ahead from the first evaluation: at step 2,500 it captures 68% with no history (imitation
+never passed 48%) and 90% at 100 hands. Captured with no history is flat at about 70% from step 5,000. At 100 hands
+it creeps up to 93.7% by step 15,000 and is flat after that.
 
 ## What the results show
 
@@ -147,8 +166,7 @@ Training plateaus by about 10,000 of the 20,000 steps. At λ = 0, captured at 10
    one hand) and catches up only once the posterior concentrates. Keeping the uncertainty is what makes Bayes
    strong early.
 
-5. **The gap between the transformer and Bayes is largest with little history, and the training objective is the
-   likely reason.**
+5. **The gap between the imitation transformer and Bayes came from the training objective.**
    - With little history, many opponent styles fit the evidence. Minimizing cross-entropy against each opponent's own
      best response drives the model toward the *posterior average of best responses*, a blend of strategies.
    - The Bayes-optimal policy is the *best response to the posterior-weighted opponent*. The two coincide only when
@@ -157,6 +175,18 @@ Training plateaus by about 10,000 of the 20,000 steps. At λ = 0, captured at 10
    - It also explains why the transformer is less exploitable than Bayes with no history (1.75 vs 2.42): a blend is
      less extreme than one best response.
    - It is also consistent with the plateau: more training cannot close a gap built into the objective.
+   - **The test:** the same model, trained to maximize its exact value instead (whose optimum is the Bayes-optimal
+     reply), closes the gap: from 25 points behind Bayes to 0.7 with no history, and from 5 points to 0.7 at 100
+     hands. Its exploitability with no history rises to the level of Bayes (2.45, against 1.75 for imitation and
+     2.42 for Bayes), as expected once it replies to the posterior with a near-pure best response.
+   - One difference besides the objective: the value run drew 64 queries per opponent, against 32 for imitation. A
+     small CPU check (600 steps) points to the objective: there, value training reached 62% with no history against
+     22% for imitation. An imitation run with 64 queries would settle it.
+
+6. **A learned model can match exact inference.** On this population the value-trained transformer is within 1.6
+   points of Bayes at every history length, from one forward pass. Bayes needs the likelihood of every past hand
+   under 2,916 styles and a best response to their mixture. The transformer does not need the opponent space to be
+   small enough to enumerate, which is what will matter beyond Leduc.
 
 ## A correction during the work
 
@@ -177,11 +207,9 @@ The numbers above are from the corrected run. The transformer's numbers were ide
 
 ## Next steps
 
-- **A value-based objective.** Train the transformer to maximize its exact expected value against the hidden opponent:
-  the sum over actions of the probability it assigns to each action times that action's exact counterfactual value.
-  These values are already computed for every batch. The optimum of that objective is the Bayes-optimal policy, not a
-  blend of best responses. Test whether this closes the gap with little history while keeping the transformer's
-  speed.
+- **The value objective with a safety weight.** Penalize distance from the equilibrium to trace the
+  exploitation-safety frontier for the value-trained model, as λ did for imitation.
+- **An imitation run with 64 queries per opponent**, to separate the effect of the objective from the query count.
 - **Bayes with a safety weight.** Mixing the equilibrium into the Bayes reply would put Bayes on the same frontier as
   the transformers, which would make the comparison complete.
 - **Adaptive histories.** In these histories the learner always played the equilibrium. The next step is histories
