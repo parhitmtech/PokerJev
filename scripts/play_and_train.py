@@ -1,26 +1,42 @@
 import torch
-from Poker_Strategy_Network import PokerStrategyNetwork
-from Poker_Value_Network import PokerValueNetwork
-from Poker_Trainer import PokerTrainer
-from Poker_Game import PokerGame
-from Hand_Strength_Evaluator import HandStrengthEvaluator
+import torch.multiprocessing as mp
+
+# CRITICAL: Set multiprocessing start method BEFORE any other imports
+# This must be at the very top to avoid CUDA fork issues
+def setup_multiprocessing():
+    """Setup multiprocessing for CUDA compatibility"""
+    try:
+        mp.set_start_method('spawn', force=True)
+    except RuntimeError:
+        pass  # Already set
+
+# Call setup before any other imports
+setup_multiprocessing()
+
+# Now import everything else
+from pokerjev.models.strategy_net import PokerStrategyNetwork
+from pokerjev.models.value_net import PokerValueNetwork
+from pokerjev.training.trainer import PokerTrainer
+from pokerjev.engine.game import PokerGame
+from pokerjev.hands.strength import HandStrengthEvaluator
 import os
 
 def train_models():
-    """Train the poker AI models"""
+    """Train the poker AI models with parallel game collection"""
     print("\n" + "="*60)
     print("POKER AI TRAINING")
     print("="*60)
     
-    # Initialize networks
-    strategy_net = PokerStrategyNetwork(hidden_size=512, num_players=2)
-    value_net = PokerValueNetwork(hidden_size=512, num_players=2)
+    # Initialize MASSIVE networks for A100
+    strategy_net = PokerStrategyNetwork(hidden_size=4096, num_players=2)
+    value_net = PokerValueNetwork(hidden_size=4096, num_players=2)
 
     # Initialize trainer
     trainer = PokerTrainer(strategy_net, value_net, learning_rate=1e-4)
 
-    # Start training
-    trainer.train(num_iterations=100)
+    # Start training with 8 parallel workers
+    # Adjust num_workers based on your CPU cores (you have 12, so 8-10 is good)
+    trainer.train(num_iterations=100, num_workers=8)
 
     # Save trained models
     trainer.save_models()
@@ -32,22 +48,19 @@ def play_game():
     print("\n" + "="*60)
     print("POKER GAME - TRAINED AI vs TRAINED AI")
     print("="*60 + "\n")
+
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    print(f"Using device: {device}\n")
     
-    # Initialize networks
-    strategy_net = PokerStrategyNetwork(hidden_size=512, num_players=2)
-    value_net = PokerValueNetwork(hidden_size=512, num_players=2)
+    # The shipped checkpoint (checkpoints/legacy/) was trained with main's smaller architecture, not the 4096-wide
+    # networks this script trains; load it with the matching architecture.
+    from pokerjev.models.legacy_v1 import load_legacy_strategy
+
+    strategy_net = load_legacy_strategy().to(device)
     strength_evaluator = HandStrengthEvaluator()
-    
-    # Load trained models if they exist
-    if os.path.exists('strategy_model.pth') and os.path.exists('value_model.pth'):
-        trainer = PokerTrainer(strategy_net, value_net)
-        trainer.load_models()
-    else:
-        print("WARNING: No trained models found. Using untrained networks.")
-        print("         Run training first for better gameplay!\n")
-    
+
     # Create game
-    game = PokerGame(num_players=2)
+    game = PokerGame(num_players=2, device=device)
     game.start_new_hand()
     
     # Display initial state
@@ -88,9 +101,16 @@ def play_game():
         tier, tier_details = game.get_hand_tier(current_player_id)
         tier_guidance = strength_evaluator.get_tier_guidance(tier, legal_actions)
 
+        # Move tensors to GPU
+        game_state_gpu = {
+            key: value.unsqueeze(0).to(device)
+            for key, value in game_state.items() 
+            if key != 'legal_actions'
+        }
+
         # Get action from trained network
         action, bet_amount, _ = strategy_net.get_action(
-            {key: value.unsqueeze(0) for key, value in game_state.items() if key != 'legal_actions'},
+            game_state_gpu,
             legal_actions,
             deterministic=True,
             tier_guidance=tier_guidance,
@@ -102,7 +122,7 @@ def play_game():
         action_text = f"   Player {current_player_id}: {action_name} | Stack: ${player.stack}"
         print(action_text)
         
-        # Store action for this stage (only if valid stage)
+        # Store action for this stage
         if game.betting_round in stage_actions:
             stage_actions[game.betting_round].append(action_text)
 
@@ -138,8 +158,7 @@ def play_game():
                 break
         else:
             # Move to next active player
-            trainer = PokerTrainer(strategy_net, value_net)
-            game.current_player = trainer.get_next_active_player(game)
+            game.current_player = game._next_to_act(current_player_id)
     
     # Force show remaining cards if hand ended early
     while len(game.community_cards) < 5 and len([p for p in game.players if not p.is_folded]) > 1:

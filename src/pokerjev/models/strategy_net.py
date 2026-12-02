@@ -1,11 +1,11 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from Game_data_structures import Action, Card, Deck, Player
+from pokerjev.engine.cards import Action, Card, Deck, Player
 from typing import Dict, List, Optional
 
 class PokerStrategyNetwork(nn.Module):
-    def __init__(self, hidden_size=512, num_players=2, enable_cfr=False):
+    def __init__(self, hidden_size=4096, num_players=2, enable_cfr=False):  
         super().__init__()
 
         # Input dimensions 
@@ -13,52 +13,67 @@ class PokerStrategyNetwork(nn.Module):
         self.community_cards_dim = 52
         self.betting_history_dim = 100
         self.position_dim = num_players
-        self.pot_stack_dim = 5  # Updated: now includes equity
+        self.pot_stack_dim = 5
 
-        # Input processing layers
+        # MUCH LARGER encoders
         self.hole_cards_encoder = nn.Sequential(
-            nn.Linear(self.hole_cards_dim, 64),
+            nn.Linear(self.hole_cards_dim, 512),  # ← 512 instead of 64
+            nn.ReLU(),
+            nn.Dropout(0.2),
+            nn.Linear(512, 512),  # ← Added layer
             nn.ReLU(),
             nn.Dropout(0.2)
         )
 
         self.community_cards_encoder = nn.Sequential(
-            nn.Linear(self.community_cards_dim, 64),
+            nn.Linear(self.community_cards_dim, 512),  # ← 512 instead of 64
+            nn.ReLU(),
+            nn.Dropout(0.2),
+            nn.Linear(512, 512),  # ← Added layer
             nn.ReLU(),
             nn.Dropout(0.2)
         )
 
         self.betting_history_encoder = nn.Sequential(
-            nn.Linear(self.betting_history_dim, 128),
+            nn.Linear(self.betting_history_dim, 1024),  # ← 1024 instead of 128
+            nn.ReLU(),
+            nn.Dropout(0.2),
+            nn.Linear(1024, 1024),  # ← Added layer
             nn.ReLU(),
             nn.Dropout(0.2)
         )
 
-        self.position_encoder = nn.Embedding(num_players, 32)
+        self.position_encoder = nn.Embedding(num_players, 256)  # ← 256 instead of 32
 
-        # Main strategy network
-        total_input_dim = 64 + 64 + 128 + 32 + self.pot_stack_dim
+        # MASSIVE main network
+        total_input_dim = 512 + 512 + 1024 + 256 + self.pot_stack_dim
 
         self.main_network = nn.Sequential(
-            nn.Linear(total_input_dim, hidden_size),
+            nn.Linear(total_input_dim, hidden_size),  # 4096
             nn.ReLU(),
             nn.Dropout(0.3),
-            nn.Linear(hidden_size, hidden_size),
+            nn.Linear(hidden_size, hidden_size),  # 4096
             nn.ReLU(),
             nn.Dropout(0.3),
-            nn.Linear(hidden_size, hidden_size // 2),
+            nn.Linear(hidden_size, hidden_size),  # 4096 ← Added layer
+            nn.ReLU(),
+            nn.Dropout(0.3),
+            nn.Linear(hidden_size, hidden_size // 2),  # 2048
+            nn.ReLU(),
+            nn.Dropout(0.3),
+            nn.Linear(hidden_size // 2, hidden_size // 4),  # 1024 ← Added layer
             nn.ReLU()
         )
 
-        # Output heads
-        self.action_head = nn.Linear(hidden_size // 2, 3) # [fold, call, raise]
-        self.bet_size_head = nn.Linear(hidden_size // 2, 10) # 10 different bet sizes
+        # Larger output heads
+        self.action_head = nn.Linear(hidden_size // 4, 3)
+        self.bet_size_head = nn.Linear(hidden_size // 4, 10)
 
         # CFR-specific outputs
         self.enable_cfr = enable_cfr
         if (enable_cfr):
-            self.regret_head = nn.Linear(hidden_size // 2, 3) # For CFR regrets
-            self.cumulative_strategy_head = nn.Linear(hidden_size // 2, 3)
+            self.regret_head = nn.Linear(hidden_size // 4, 3)
+            self.cumulative_strategy_head = nn.Linear(hidden_size // 4, 3)
 
     def forward(self, game_state):
         # Process each input component

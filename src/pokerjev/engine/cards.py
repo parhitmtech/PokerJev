@@ -28,12 +28,14 @@ class Card:
         return vector
 
 class Deck:
-    def __init__(self):
+    def __init__(self, rng: random.Random = None):
+        """A shuffled 52-card deck. Pass a seeded ``random.Random`` to make the deal reproducible."""
         self.cards = [Card(suit, rank) for suit in range(4) for rank in range(13)]
+        self.rng = rng
         self.shuffle()
 
     def shuffle(self):
-        random.shuffle(self.cards)
+        (self.rng or random).shuffle(self.cards)
 
     def deal_card(self) -> Card:
         return self.cards.pop()
