@@ -16,12 +16,12 @@ Phase 3 answers this on Leduc hold'em, where every quantity is exact rather than
 |---|---|
 | **In-context learning** | A transformer trained across a population of opponent styles learns to read the opponent from history. On held-out opponents it captures **46%** of the gap between equilibrium play (0%) and the oracle best response (100%) with no history, and **89%** after 100 hands. |
 | **A Bayes-optimal reference** | Exact Bayesian inference over the style space, followed by the best reply to the posterior, captures 71% with no history and 94% after 100 hands. The transformer trained by imitation approaches it as history grows: 25 points behind at 0 hands, 11 at 20, 5 at 100. |
-| **The objective was the gap** | Trained instead to maximize its exact expected value against the hidden opponent, the same transformer captures **70%** with no history and **94%** after 100 hands, within 1.6 points of Bayes at every length. One forward pass replaces inference over 2,916 styles. |
+| **The objective was the gap** | Trained instead to maximize its exact expected value against the hidden opponent, the same transformer captures **70%** with no history and **94%** after 100 hands, within 1.6 points of Bayes at every length. One forward pass replaces inference over 2,916 styles. A control run of imitation with the same number of training queries is unchanged at 46% → 89%. |
 | **The safety trade-off** | Mixing the equilibrium into the training target with weight λ trades exploitation for robustness. At 100 hands: 89% captured at an exploitability of 2.38 chips per hand (λ = 0), down to 15% at 0.44 (λ = 0.75). |
 | **Adapting has a cost** | Against an opponent that cannot be exploited (the equilibrium), the adaptive methods lose a little, and every model becomes *more* exploitable as it adapts. |
 
 Raw data: [results/phase3/](../results/phase3/): `comparison.json`, `comparison_value.json` (the value-objective
-run) and `training_curves.json`.
+run), `comparison_imitation64.json` (the 64-query imitation control) and `training_curves.json`.
 
 ## Setup
 
@@ -61,7 +61,7 @@ random, while a best response wins 0.5–2.7. Closing that gap is the task.
     equilibrium, `(1 − λ) · BR + λ · equilibrium`. Loss: cross-entropy.
   - Where the queries come from: half from hands where the learner plays the equilibrium, half where it plays the
     best response. Without the second half, decisions that only best-response play reaches would never be trained.
-  - 32 queries per opponent.
+  - 32 queries per opponent, plus one control run at λ = 0 with 64.
 - **Value objective** (the follow-up):
   - Loss: `−Σₐ π(a) · (Q(a) − mean Q)`, where `Q(a)` is the exact counterfactual value of action `a` against the
     hidden opponent at that information set. Subtracting the mean over legal actions is a baseline; it does not
@@ -105,6 +105,7 @@ trained by imitation. Every method is scored on the same opponents and histories
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | **Transformer, value objective** | **70%** | **72%** | **74%** | **78%** | **82%** | **86%** | **90%** | **94%** | 2.63 |
 | Transformer, λ = 0 | 46% | 50% | 53% | 61% | 67% | 75% | 84% | 89% | 2.38 |
+| Transformer, λ = 0, 64 queries | 46% | 50% | 54% | 61% | 67% | 75% | 84% | 89% | 2.37 |
 | Transformer, λ = 0.25 | 32% | 34% | 36% | 40% | 45% | 50% | 55% | 59% | 1.59 |
 | Transformer, λ = 0.5 | 19% | 21% | 22% | 24% | 26% | 29% | 32% | 35% | 0.97 |
 | Transformer, λ = 0.75 | 9% | 9% | 10% | 11% | 12% | 13% | 14% | 15% | 0.44 |
@@ -179,9 +180,10 @@ it creeps up to 93.7% by step 15,000 and is flat after that.
      reply), closes the gap: from 25 points behind Bayes to 0.7 with no history, and from 5 points to 0.7 at 100
      hands. Its exploitability with no history rises to the level of Bayes (2.45, against 1.75 for imitation and
      2.42 for Bayes), as expected once it replies to the posterior with a near-pure best response.
-   - One difference besides the objective: the value run drew 64 queries per opponent, against 32 for imitation. A
-     small CPU check (600 steps) points to the objective: there, value training reached 62% with no history against
-     22% for imitation. An imitation run with 64 queries would settle it.
+   - **The control:** the value run drew 64 queries per opponent, against 32 for imitation. Imitation rerun with 64
+     queries, so the two runs differ only in the objective, lands on the 32-query result to within 0.2 points at
+     every length (46% → 89%), with the same exploitability (1.76 → 2.37). Doubling the training signal does nothing
+     for imitation; changing what it optimizes closes the gap.
 
 6. **A learned model can match exact inference.** On this population the value-trained transformer is within 1.6
    points of Bayes at every history length, from one forward pass. Bayes needs the likelihood of every past hand
@@ -209,7 +211,6 @@ The numbers above are from the corrected run. The transformer's numbers were ide
 
 - **The value objective with a safety weight.** Penalize distance from the equilibrium to trace the
   exploitation-safety frontier for the value-trained model, as λ did for imitation.
-- **An imitation run with 64 queries per opponent**, to separate the effect of the objective from the query count.
 - **Bayes with a safety weight.** Mixing the equilibrium into the Bayes reply would put Bayes on the same frontier as
   the transformers, which would make the comparison complete.
 - **Adaptive histories.** In these histories the learner always played the equilibrium. The next step is histories
