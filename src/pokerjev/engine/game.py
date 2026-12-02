@@ -11,7 +11,7 @@ Changes from the original engine (each one has a regression test in ``tests/engi
 * When betting is closed (all-in), the remaining board is dealt before showdown, so hands are never compared on an
   incomplete board.
 * The pot is split by contribution layers, so a stack that cannot be matched is returned (side pots).
-* Showdowns use ``pokerlab.hands.reference``, which ranks the wheel (A-2-3-4-5) correctly.
+* Showdowns use ``pokerjev.hands.reference``, which ranks the wheel (A-2-3-4-5) correctly.
 
 ``step()`` drives a hand: it applies the current player's action, then moves to the next player, the next street,
 or the showdown. The lower-level methods (``apply_action``, ``advance_to_next_betting_round``, ...) are kept for the
@@ -25,9 +25,9 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 import torch
 
-from pokerlab.engine.cards import Action, Deck, Player
-from pokerlab.hands import reference
-from pokerlab.hands.strength import HandStrengthEvaluator
+from pokerjev.engine.cards import Action, Deck, Player
+from pokerjev.hands import reference
+from pokerjev.hands.strength import HandStrengthEvaluator
 
 
 class PokerGame:
@@ -333,7 +333,7 @@ class PokerGame:
     @property
     def equity_calculator(self):
         if self._equity_calculator is None:
-            from pokerlab.hands.equity import EquityCalculatorGPU
+            from pokerjev.hands.equity import EquityCalculatorGPU
 
             self._equity_calculator = EquityCalculatorGPU(device=self.device)
         return self._equity_calculator

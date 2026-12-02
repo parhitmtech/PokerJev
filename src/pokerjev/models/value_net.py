@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from pokerlab.engine.cards import Action, Card, Deck, Player
+from pokerjev.engine.cards import Action, Card, Deck, Player
 
 class PokerValueNetwork(nn.Module):
     def __init__(self, hidden_size=4096, num_players=2):  # ← MASSIVE: 4096 instead of 512!

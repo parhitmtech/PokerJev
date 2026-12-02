@@ -4,11 +4,11 @@ import random
 
 import torch
 
-from pokerlab.engine.cards import Card
-from pokerlab.hands import reference as ref
-from pokerlab.hands.evaluator import HandEvaluator
-from pokerlab.hands.evaluator_torch import HandEvaluatorGPU
-from pokerlab.hands.montecarlo import strength_key
+from pokerjev.engine.cards import Card
+from pokerjev.hands import reference as ref
+from pokerjev.hands.evaluator import HandEvaluator
+from pokerjev.hands.evaluator_torch import HandEvaluatorGPU
+from pokerjev.hands.montecarlo import strength_key
 from tests.conftest import cards
 
 DECK = [(s, r) for s in range(4) for r in range(13)]

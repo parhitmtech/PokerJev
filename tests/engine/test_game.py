@@ -4,9 +4,9 @@ import random
 
 import pytest
 
-from pokerlab.agents.baselines import RandomAgent
-from pokerlab.engine.cards import Action, Deck
-from pokerlab.engine.game import PokerGame
+from pokerjev.agents.baselines import RandomAgent
+from pokerjev.engine.cards import Action, Deck
+from pokerjev.engine.game import PokerGame
 from tests.conftest import stacked_deck
 
 

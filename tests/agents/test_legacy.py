@@ -1,8 +1,8 @@
 import pytest
 
-from pokerlab.agents.legacy import LegacyNetAgent
-from pokerlab.arena.match import run_match
-from pokerlab.models.legacy_v1 import CHECKPOINT_DIR, load_legacy_strategy, load_legacy_value
+from pokerjev.agents.legacy import LegacyNetAgent
+from pokerjev.arena.match import run_match
+from pokerjev.models.legacy_v1 import CHECKPOINT_DIR, load_legacy_strategy, load_legacy_value
 
 pytestmark = pytest.mark.skipif(not (CHECKPOINT_DIR / "strategy_model.pth").exists(), reason="no legacy checkpoint")
 

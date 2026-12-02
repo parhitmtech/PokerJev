@@ -1,6 +1,6 @@
-from pokerlab.agents.baselines import CallingStation, Maniac, RandomAgent
-from pokerlab.arena.cli import run_named_match
-from pokerlab.arena.match import run_match
+from pokerjev.agents.baselines import CallingStation, Maniac, RandomAgent
+from pokerjev.arena.cli import run_named_match
+from pokerjev.arena.match import run_match
 
 
 def test_duplicate_cancels_card_luck_for_identical_deterministic_agents():

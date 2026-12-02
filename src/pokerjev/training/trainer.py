@@ -1,9 +1,9 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from pokerlab.engine.game import PokerGame
-from pokerlab.hands.strength import HandStrengthEvaluator
-from pokerlab.training.experience import ExperienceDataset
+from pokerjev.engine.game import PokerGame
+from pokerjev.hands.strength import HandStrengthEvaluator
+from pokerjev.training.experience import ExperienceDataset
 import torch.multiprocessing as mp
 import random
 import numpy as np
@@ -125,9 +125,9 @@ class PokerTrainer:
             List of experience dictionaries
         """
         # Import here to avoid pickling issues
-        from pokerlab.models.strategy_net import PokerStrategyNetwork
-        from pokerlab.engine.game import PokerGame
-        from pokerlab.hands.strength import HandStrengthEvaluator
+        from pokerjev.models.strategy_net import PokerStrategyNetwork
+        from pokerjev.engine.game import PokerGame
+        from pokerjev.hands.strength import HandStrengthEvaluator
         import torch
         
         # Create SMALLER network (512 instead of 4096) to save memory!

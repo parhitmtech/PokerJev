@@ -1,8 +1,8 @@
 import torch
 
-from pokerlab.engine.cards import Card
-from pokerlab.hands.equity import EquityCalculatorGPU
-from pokerlab.hands.montecarlo import equity_vs_random
+from pokerjev.engine.cards import Card
+from pokerjev.hands.equity import EquityCalculatorGPU
+from pokerjev.hands.montecarlo import equity_vs_random
 from tests.conftest import cards
 
 

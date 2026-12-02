@@ -13,7 +13,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from pokerlab.models.strategy_net import PokerStrategyNetwork
+from pokerjev.models.strategy_net import PokerStrategyNetwork
 
 CHECKPOINT_DIR = Path(__file__).resolve().parents[3] / "checkpoints" / "legacy"
 

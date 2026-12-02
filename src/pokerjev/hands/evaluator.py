@@ -1,5 +1,5 @@
 from typing import List, Tuple
-from pokerlab.engine.cards import Card
+from pokerjev.engine.cards import Card
 from collections import Counter
 
 class HandEvaluator:

@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from pokerlab.engine.cards import Action, Card, Deck, Player
+from pokerjev.engine.cards import Action, Card, Deck, Player
 from typing import Dict, List, Optional
 
 class PokerStrategyNetwork(nn.Module):

@@ -6,7 +6,7 @@ from typing import Sequence, Tuple
 
 import torch
 
-from pokerlab.hands.evaluator_torch import HandEvaluatorGPU
+from pokerjev.hands.evaluator_torch import HandEvaluatorGPU
 
 Card = Tuple[int, int]  # (suit, rank)
 

@@ -5,8 +5,8 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Tuple
 
-from pokerlab.engine.cards import Action
-from pokerlab.engine.game import PokerGame
+from pokerjev.engine.cards import Action
+from pokerjev.engine.game import PokerGame
 
 
 class Agent(ABC):
@@ -17,6 +17,7 @@ class Agent(ABC):
 
     def reset(self, seed: int) -> None:
         """Called before every hand with a hand-specific seed, so that stochastic agents are reproducible."""
+        return None
 
     @abstractmethod
     def act(self, game: PokerGame, player_id: int) -> Tuple[Action, int]:

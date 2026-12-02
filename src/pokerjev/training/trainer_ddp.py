@@ -5,9 +5,9 @@ import torch.distributed as dist
 import torch.multiprocessing as mp
 from torch.nn.parallel import DistributedDataParallel as DDP
 from datetime import timedelta
-from pokerlab.engine.game import PokerGame
-from pokerlab.hands.strength import HandStrengthEvaluator
-from pokerlab.training.experience import ExperienceDataset
+from pokerjev.engine.game import PokerGame
+from pokerjev.hands.strength import HandStrengthEvaluator
+from pokerjev.training.experience import ExperienceDataset
 import os
 import numpy as np
 
@@ -99,9 +99,9 @@ class PokerTrainerDDP:
             gpu_id: GPU device (0 or 1)
             strategy_state: Network state dict
         """
-        from pokerlab.models.strategy_net import PokerStrategyNetwork
-        from pokerlab.engine.game import PokerGame
-        from pokerlab.hands.strength import HandStrengthEvaluator
+        from pokerjev.models.strategy_net import PokerStrategyNetwork
+        from pokerjev.engine.game import PokerGame
+        from pokerjev.hands.strength import HandStrengthEvaluator
         import torch
         
         device = torch.device(f'cuda:{gpu_id}')
@@ -401,8 +401,8 @@ def train_worker(rank, world_size):
     try:
         setup_ddp(rank, world_size)
         
-        from pokerlab.models.strategy_net import PokerStrategyNetwork
-        from pokerlab.models.value_net import PokerValueNetwork
+        from pokerjev.models.strategy_net import PokerStrategyNetwork
+        from pokerjev.models.value_net import PokerValueNetwork
         
         # Create networks
         strategy_net = PokerStrategyNetwork(hidden_size=4096, num_players=2)

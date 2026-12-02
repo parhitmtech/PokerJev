@@ -18,9 +18,9 @@ import time
 from dataclasses import asdict, dataclass, field
 from typing import List
 
-from pokerlab.agents.base import Agent
-from pokerlab.engine.cards import Deck
-from pokerlab.engine.game import PokerGame
+from pokerjev.agents.base import Agent
+from pokerjev.engine.cards import Deck
+from pokerjev.engine.game import PokerGame
 
 
 @dataclass

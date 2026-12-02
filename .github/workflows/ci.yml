@@ -1,0 +1,65 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hygiene:
+    name: Repo hygiene
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: No tracked files that .gitignore excludes
+        run: |
+          tracked="$(git ls-files -ci --exclude-standard)"
+          if [ -n "$tracked" ]; then
+            echo "::error::Tracked files match .gitignore (caches, logs, scratch). Run 'git rm --cached' on them:"
+            echo "$tracked"
+            exit 1
+          fi
+      - name: No large files outside checkpoints/
+        run: |
+          big="$(git ls-files -z | xargs -0 -I{} find {} -maxdepth 0 -size +1M | grep -v '^checkpoints/' || true)"
+          if [ -n "$big" ]; then echo "::error::Files over 1 MB belong on the Hugging Face Hub or in checkpoints/: $big"; exit 1; fi
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff
+      - run: ruff check .
+
+  test:
+    name: Tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, python: "3.10" }
+          - { os: ubuntu-24.04, python: "3.12" }
+          - { os: windows-2022, python: "3.12" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Install (CPU PyTorch)
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[dev]"
+      - run: pytest -q
+      - name: Arena smoke test
+        run: pokerjev-eval legacy-play equity-tag --pairs 20 --workers 2

@@ -14,11 +14,11 @@ def setup_multiprocessing():
 setup_multiprocessing()
 
 # Now import everything else
-from pokerlab.models.strategy_net import PokerStrategyNetwork
-from pokerlab.models.value_net import PokerValueNetwork
-from pokerlab.training.trainer import PokerTrainer
-from pokerlab.engine.game import PokerGame
-from pokerlab.hands.strength import HandStrengthEvaluator
+from pokerjev.models.strategy_net import PokerStrategyNetwork
+from pokerjev.models.value_net import PokerValueNetwork
+from pokerjev.training.trainer import PokerTrainer
+from pokerjev.engine.game import PokerGame
+from pokerjev.hands.strength import HandStrengthEvaluator
 import os
 
 def train_models():
@@ -52,24 +52,13 @@ def play_game():
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     print(f"Using device: {device}\n")
     
-    # Initialize networks
-    strategy_net = PokerStrategyNetwork(hidden_size=4096, num_players=2)
-    value_net = PokerValueNetwork(hidden_size=4096, num_players=2)
+    # The shipped checkpoint (checkpoints/legacy/) was trained with main's smaller architecture, not the 4096-wide
+    # networks this script trains; load it with the matching architecture.
+    from pokerjev.models.legacy_v1 import load_legacy_strategy
 
-    # Move to GPU
-    strategy_net = strategy_net.to(device)
-    value_net = value_net.to(device)
-
+    strategy_net = load_legacy_strategy().to(device)
     strength_evaluator = HandStrengthEvaluator()
-    
-    # Load trained models if they exist
-    if os.path.exists('strategy_model.pth') and os.path.exists('value_model.pth'):
-        trainer = PokerTrainer(strategy_net, value_net)
-        trainer.load_models()
-    else:
-        print("WARNING: No trained models found. Using untrained networks.")
-        print("         Run training first for better gameplay!\n")
-    
+
     # Create game
     game = PokerGame(num_players=2, device=device)
     game.start_new_hand()
@@ -169,8 +158,7 @@ def play_game():
                 break
         else:
             # Move to next active player
-            trainer = PokerTrainer(strategy_net, value_net)
-            game.current_player = trainer.get_next_active_player(game)
+            game.current_player = game._next_to_act(current_player_id)
     
     # Force show remaining cards if hand ended early
     while len(game.community_cards) < 5 and len([p for p in game.players if not p.is_folded]) > 1:

@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import torch
 
-from pokerlab.agents.base import Agent
-from pokerlab.hands.strength import HandStrengthEvaluator
-from pokerlab.models.legacy_v1 import load_legacy_strategy
+from pokerjev.agents.base import Agent
+from pokerjev.hands.strength import HandStrengthEvaluator
+from pokerjev.models.legacy_v1 import load_legacy_strategy
 
 
 class LegacyNetAgent(Agent):

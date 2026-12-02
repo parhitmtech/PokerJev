@@ -1,8 +1,8 @@
 import torch
 import random
 from typing import List
-from pokerlab.engine.cards import Card
-from pokerlab.hands.evaluator_torch import HandEvaluatorGPU
+from pokerjev.engine.cards import Card
+from pokerjev.hands.evaluator_torch import HandEvaluatorGPU
 
 class EquityCalculatorGPU:
     """Fully GPU-accelerated equity calculator with vectorized hand evaluation"""
@@ -145,7 +145,7 @@ class EquityCalculatorGPU:
         )
         
         if self.kicker_aware:
-            from pokerlab.hands.montecarlo import strength_key
+            from pokerjev.hands.montecarlo import strength_key
 
             k_me = strength_key(my_hand_ranks, my_tiebreakers)
             k_op = strength_key(opponent_hand_ranks, opponent_tiebreakers)

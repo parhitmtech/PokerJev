@@ -10,7 +10,7 @@ def setup_multiprocessing():
 
 setup_multiprocessing()
 
-from pokerlab.training.trainer_ddp import train_worker
+from pokerjev.training.trainer_ddp import train_worker
 
 def train_models_ddp():
     """Train with 2 GPUs using DDP"""

@@ -1,6 +1,6 @@
 import random
 
-from pokerlab.engine.cards import Card, Deck
+from pokerjev.engine.cards import Card, Deck
 
 RANKS = "23456789TJQKA"
 SUITS = "cdhs"

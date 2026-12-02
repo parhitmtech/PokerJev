@@ -2,7 +2,7 @@
 
 import random
 
-from pokerlab.hands import reference as ref
+from pokerjev.hands import reference as ref
 from tests.conftest import cards
 
 # Increasing strength; every adjacent pair is a strict win for the later hand.

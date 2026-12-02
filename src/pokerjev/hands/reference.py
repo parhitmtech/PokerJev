@@ -4,7 +4,7 @@ It is deliberately written for clarity, not speed: every other evaluator in the 
 batched torch one, and later the Triton kernel) is checked against it.
 
 Cards are (suit, rank) pairs with suit in 0..3 and rank in 0..12 (2..A), the same encoding as
-``pokerlab.engine.cards.Card``.
+``pokerjev.engine.cards.Card``.
 
 A hand's strength is a tuple ``(category, kickers...)``; Python's tuple ordering then gives the poker ordering, so
 ``score(a) > score(b)`` means hand ``a`` wins.

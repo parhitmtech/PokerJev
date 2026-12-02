@@ -1,32 +1,31 @@
-"""``pokerlab-eval``: run duplicate matches between registered agents and write the results as JSON.
+"""``pokerjev-eval``: run duplicate matches between registered agents and write the results as JSON.
 
-    pokerlab-eval legacy-play equity-tag --pairs 2000
-    pokerlab-eval --gauntlet legacy-play legacy-net --pairs 2000 --out results/phase0/gauntlet.json
+    pokerjev-eval legacy-play equity-tag --pairs 2000
+    pokerjev-eval --gauntlet legacy-play legacy-net --pairs 2000 --out results/phase0/gauntlet.json
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 import subprocess
+import time
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Callable, Dict
 
 import torch
 
-from pokerlab.agents.base import Agent
-from pokerlab.agents.baselines import CallingStation, EquityAgent, Maniac, RandomAgent, TierHeuristicAgent
-import os
-import time
-from concurrent.futures import ProcessPoolExecutor
-
-from pokerlab.arena.match import play_pairs, run_match, summarize
+from pokerjev.agents.base import Agent
+from pokerjev.agents.baselines import CallingStation, EquityAgent, Maniac, RandomAgent, TierHeuristicAgent
+from pokerjev.arena.match import play_pairs, run_match, summarize
 
 
 def _legacy(**kw) -> Callable[[], Agent]:
     def make():
-        from pokerlab.agents.legacy import LegacyNetAgent
+        from pokerjev.agents.legacy import LegacyNetAgent
 
         return LegacyNetAgent(**kw)
 
@@ -99,7 +98,7 @@ def environment() -> dict:
 
 
 def main(argv=None) -> None:
-    ap = argparse.ArgumentParser(prog="pokerlab-eval", description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    ap = argparse.ArgumentParser(prog="pokerjev-eval", description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("agents", nargs="+", help=f"agent names: {', '.join(AGENTS)}")
     ap.add_argument("--gauntlet", action="store_true", help="play each named agent against every fixed baseline")
     ap.add_argument("--pairs", type=int, default=1000, help="duplicate pairs per match (2 hands each)")
@@ -115,6 +114,8 @@ def main(argv=None) -> None:
     else:
         ap.error("give exactly two agents, or --gauntlet")
 
+    env = environment()  # recorded before the run, so later edits to the tree cannot mislabel the results
+    env["workers"] = args.workers
     results = []
     for a_name, b_name in matchups:
         print(f"{a_name} vs {b_name} ({args.pairs} pairs)", flush=True)
@@ -124,8 +125,7 @@ def main(argv=None) -> None:
 
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
-        payload = {"environment": environment(), "pairs": args.pairs, "seed": args.seed, "results": results}
-        payload["environment"]["workers"] = args.workers
+        payload = {"environment": env, "pairs": args.pairs, "seed": args.seed, "results": results}
         args.out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
         print(f"wrote {args.out}")
 

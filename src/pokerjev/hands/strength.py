@@ -1,6 +1,6 @@
 import numpy as np
-from pokerlab.engine.cards import Card, Action
-from pokerlab.hands.evaluator import HandEvaluator
+from pokerjev.engine.cards import Card, Action
+from pokerjev.hands.evaluator import HandEvaluator
 from typing import List, Tuple, Dict
 
 class HandStrengthEvaluator:

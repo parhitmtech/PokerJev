@@ -14,11 +14,11 @@ from typing import Tuple
 
 import torch
 
-from pokerlab.agents.base import Agent, observe, to_call
-from pokerlab.engine.cards import Action
-from pokerlab.engine.game import PokerGame
-from pokerlab.hands.montecarlo import equity_vs_random
-from pokerlab.hands.strength import HandStrengthEvaluator
+from pokerjev.agents.base import Agent, observe, to_call
+from pokerjev.engine.cards import Action
+from pokerjev.engine.game import PokerGame
+from pokerjev.hands.montecarlo import equity_vs_random
+from pokerjev.hands.strength import HandStrengthEvaluator
 
 LEGACY_BET_SIZES = [10, 15, 20, 30, 40, 50, 75, 100, 150, 200]
 
