@@ -1,0 +1,93 @@
+"""Compare every Phase 3 method on identical histories, exactly.
+
+    python scripts/compare_opponent_models.py --runs runs/phase3/safety_* --device cuda \\
+        --out results/phase3/comparison.json
+
+Methods:
+* **transformer (safety s):** each trained checkpoint (``model.pt`` in a run directory);
+* **Bayes:** exact posterior over 2,916 grid styles, then the best reply to the posterior mixture;
+* **MAP:** the best response to the single most likely grid style;
+* **equilibrium:** ignores the history entirely.
+
+All are scored on the same opponents (``opponents/evaluation.py``) and the same histories (same device and seed).
+Captured 1.0 is the oracle best response, which knows the opponent's strategy exactly.
+"""
+
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import time
+from pathlib import Path
+
+import torch
+
+from pokerjev.opponents.bayes import BayesOpponentModel, bayes_policy_fn
+from pokerjev.opponents.evaluation import ARCHETYPES, EVAL_LENGTHS, evaluation_styles, summarize
+from pokerjev.opponents.model import OpponentModel
+from pokerjev.opponents.train import equilibrium_tables, evaluate_policies, model_profile
+
+
+def load_model(path: Path, device) -> OpponentModel:
+    ckpt = torch.load(path, map_location=device, weights_only=False)
+    c = ckpt["config"]
+    model = OpponentModel(d=c["d"], encoder_layers=c["encoder_layers"], decoder_layers=c["decoder_layers"],
+                          max_hands=c["hands"]).to(device)
+    model.load_state_dict(ckpt["state_dict"])
+    return model.eval()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--runs", nargs="*", default=[], help="run directories (globs allowed) holding model.pt")
+    ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    ap.add_argument("--repeats", type=int, default=4)
+    ap.add_argument("--max-hands", type=int, default=max(EVAL_LENGTHS))
+    ap.add_argument("--out", type=Path, required=True)
+    args = ap.parse_args()
+    device = torch.device(args.device)
+    lengths = [n for n in EVAL_LENGTHS if n <= args.max_hands]
+    styles = evaluation_styles()
+    k = max(lengths)
+
+    methods = {}
+    for pattern in args.runs:
+        for run in sorted(glob.glob(pattern)):
+            ckpt = Path(run) / "model.pt"
+            if not ckpt.exists():
+                print(f"skipping {run}: no model.pt")
+                continue
+            model = load_model(ckpt, device)
+            safety = json.loads((Path(run) / "config.json").read_text()).get("safety", "?")
+            methods[f"transformer ({Path(run).name}, safety {safety})"] = (
+                lambda h, ctx, n, m=model: model_profile(m, ctx, torch.full((ctx.shape[0],), n, device=device)))
+    methods["Bayes (posterior over 2,916 styles)"] = bayes_policy_fn(BayesOpponentModel(device=device), k)
+    methods["MAP (best response to the most likely style)"] = bayes_policy_fn(
+        BayesOpponentModel(device=device, use_map=True), k)
+    methods["equilibrium"] = lambda h, ctx, n: [t.expand(ctx.shape[0], -1, -1) for t in equilibrium_tables(device)]
+
+    results = {}
+    for name, policy_at in methods.items():
+        start = time.perf_counter()
+        with torch.no_grad():
+            raw = evaluate_policies(policy_at, styles, lengths, device, repeats=args.repeats)
+        results[name] = summarize(raw, len(ARCHETYPES))
+        h = results[name]["held_out"]
+        print(f"{name:48s} captured " + " ".join(f"{n}:{c:+.3f}" for n, c in zip(lengths, h["captured"])) +
+              f" | exploitability@{k} {h['exploitability'][-1]:.3f}  [{time.perf_counter() - start:.0f}s]", flush=True)
+
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    env = {"device": torch.cuda.get_device_name(device) if device.type == "cuda" else "cpu", "torch": torch.__version__}
+    args.out.write_text(json.dumps({"environment": env, "lengths": lengths, "repeats": args.repeats,
+                                    "methods": results}, indent=2) + "\n")
+    print(f"wrote {args.out}")
+    # The same results, one compact line per method, for copying out of a terminal whose scrollback is short.
+    print("=== compact results (one line per method) ===")
+    print(json.dumps({"environment": env, "lengths": lengths, "repeats": args.repeats}, separators=(",", ":")))
+    for name, summary in results.items():
+        print(json.dumps({name: summary}, separators=(",", ":")))
+
+
+if __name__ == "__main__":
+    main()
