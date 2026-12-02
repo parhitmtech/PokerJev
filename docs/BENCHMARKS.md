@@ -93,3 +93,21 @@ CPU column.)
   pays off.
 - **What would lower the floor:** capturing a step as a CUDA graph, compiling it with `torch.compile`, or writing
   the step itself as a Triton kernel.
+
+## River subgame solving (Phase 2)
+
+CFR+ iterations on river subgames: pot 100, 400 behind, bets of half pot, pot and all-in, every hand in both ranges.
+Full analysis: [PHASE2_REPORT.md](PHASE2_REPORT.md). Raw data: `results/phase2/bench_river_*.json`.
+
+| Solver | Batch | ms / iteration | Subgame-iterations / s |
+|---|---:|---:|---:|
+| `RiverGame`, NumPy, SOL CPU | 1 | 34.0 | 29 |
+| `RiverBatch`, A100, float32 | 1 | 18.7 | 53 |
+| `RiverBatch`, A100, float32 | 32 | 24.8 | 1,292 |
+| `RiverBatch`, A100, float32 | 512 | 322 | **1,590** |
+| `RiverBatch`, A100, float64 | 256 | 299 | 857 |
+
+- **Large batches are memory-bound.** Each iteration does 132 products of a 1,326 × 1,326 matrix with a vector per
+  board, which comes to about 1.5 TB/s at 512 boards, roughly 72% of the A100's peak.
+- **The fix is to read each matrix once per traversal instead of once per terminal.** Computing all 33 terminals
+  in one matrix-matrix product per matrix type would make the solver compute-bound.
