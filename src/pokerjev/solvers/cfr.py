@@ -210,6 +210,50 @@ def _values(game, node: Node, reach0, reach1, strategies, best_responder: int = 
     return v0, v1
 
 
+def best_response_to_mixture(game, strategies: List, weights, player: int) -> dict:
+    """The best response of ``player`` to a *mixture* of opponents: ``strategies`` are batched ``[T, n, actions]``
+    (one profile per opponent type, on a batched game) and ``weights [T]`` their probabilities.
+
+    One action is chosen per information set for all types together: the one with the highest weighted sum of
+    counterfactual values. Those values carry each type's reach along the path, so the choice also accounts for what
+    the opponent's actions so far in the hand say about its type. Returns ``{node index: [n, actions]}`` one-hot
+    tables for ``player``'s nodes; ties go to the first action."""
+    r0, r1 = game.initial_reach()
+    choice = {}
+    _mixture_values(game, game.root, r0, r1, strategies, player, weights, choice)
+    return choice
+
+
+def _mixture_values(game, node: Node, reach0, reach1, strategies, player, weights, choice):
+    """The best responder's counterfactual values ``[T, n]`` (per type), following its shared choices."""
+    if node.kind == "terminal":
+        v0, v1 = game.terminal_values(node, reach0, reach1)
+        return v0 if player == 0 else v1
+    if node.kind == "chance":
+        return sum(_mixture_values(game, c, reach0, reach1, strategies, player, weights, choice)
+                   for c in node.children.values())
+    p = node.player
+    sigma = strategies[node.index]
+    children = []
+    for k, a in enumerate(node.actions):
+        r0 = reach0 * sigma[..., k] if p == 0 and p != player else reach0
+        r1 = reach1 * sigma[..., k] if p == 1 and p != player else reach1
+        children.append(_mixture_values(game, node.children[a], r0, r1, strategies, player, weights, choice))
+    if p != player:
+        return sum(children)  # the opponent's own probabilities are already in the reaches
+    values = _stack_last(children)  # [T, n, actions]
+    averaged = (weights[:, None, None] * values).sum(0)  # [n, actions]
+    best = averaged.argmax(-1)
+    if _is_torch(values):
+        import torch
+
+        onehot = torch.nn.functional.one_hot(best, len(node.actions)).to(values.dtype)
+    else:
+        onehot = np.eye(len(node.actions))[best]
+    choice[node.index] = onehot
+    return (values * onehot[None]).sum(-1)
+
+
 def best_response_policy(game, strategies: List, player: int, tol: float = 1e-12):
     """A best response of ``player`` to ``strategies``: at each of its information sets, the action(s) with the
     highest counterfactual value (ties share probability evenly). Other players' nodes keep ``strategies``.

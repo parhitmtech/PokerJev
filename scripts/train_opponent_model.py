@@ -18,41 +18,9 @@ from pathlib import Path
 
 import torch
 
-from pokerjev.opponents import population as pop
+from pokerjev.opponents.evaluation import ARCHETYPES, EVAL_LENGTHS, evaluation_styles, summarize
 from pokerjev.opponents.model import OpponentModel
 from pokerjev.opponents.train import evaluate, loss_fn, make_batch
-
-EVAL_LENGTHS = [0, 1, 2, 5, 10, 20, 50, 100]
-ARCHETYPES = ["calling-station", "maniac", "nit", "over-bluffer", "random", "equilibrium"]
-
-
-def evaluation_styles(sampled: int = 64) -> torch.Tensor:
-    held_out = pop.sample_styles(sampled, torch.Generator().manual_seed(12345))
-    return torch.cat([pop.archetype_styles(ARCHETYPES), held_out])
-
-
-def summarize(result, n_arch):
-    """Mean over the held-out sampled styles, and per archetype, at each history length."""
-    out = {"lengths": result["lengths"], "held_out": {}, "archetypes": {}}
-
-    def mean(row):
-        return sum(row[n_arch:]) / len(row[n_arch:])
-
-    for key in ("value", "exploitability"):
-        out["held_out"][key] = [mean(row) for row in result[key]]
-    for key in ("equilibrium_value", "best_response_value"):
-        out["held_out"][key] = mean(result[key])
-    # Captured over the held-out set: total gained over the equilibrium / total available. Averaging per-opponent
-    # fractions instead would let opponents near the equilibrium (tiny gaps) dominate.
-    eq, br = out["held_out"]["equilibrium_value"], out["held_out"]["best_response_value"]
-    out["held_out"]["captured"] = [(v - eq) / (br - eq) for v in out["held_out"]["value"]]
-    for i, name in enumerate(ARCHETYPES):
-        out["archetypes"][name] = {
-            "equilibrium_value": result["equilibrium_value"][i],
-            "best_response_value": result["best_response_value"][i],
-            **{k: [row[i] for row in result[k]] for k in ("value", "captured", "exploitability")},
-        }
-    return out
 
 
 def main():

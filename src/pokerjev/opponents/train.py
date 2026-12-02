@@ -147,20 +147,41 @@ def seat_averaged_value(game, learner: List[torch.Tensor], opponent: List[torch.
     return (values[0] + values[1]) / 2
 
 
-@torch.no_grad()
-def evaluate(model: OpponentModel, styles: torch.Tensor, lengths: Sequence[int], device, repeats: int = 4,
-             seed: int = 0) -> Dict:
-    """Exact value, captured fraction and exploitability of the model against each style, per history length."""
+def evaluation_histories(styles: torch.Tensor, k: int, device, repeats: int = 4, seed: int = 0):
+    """The histories every method is scored on: ``repeats`` independent ``k``-hand histories per style, played with
+    the learner on the equilibrium and the seats alternating. Same styles, ``k``, device and seed: same histories."""
     game = pop.game()
-    model.eval()
     gen = torch.Generator(device=device).manual_seed(seed)
-    k = max(lengths)
-    styles = styles.to(device).repeat_interleave(repeats, 0)  # several independent histories per opponent
+    styles = styles.to(device).repeat_interleave(repeats, 0)
     e = styles.shape[0]
     profiles = pop.profiles(styles)
     episode = torch.arange(e, device=device).repeat_interleave(k)
     seat = (torch.arange(k, device=device) % 2).repeat(e)
     history = play(game, pack(equilibrium_tables(device)), pack(profiles), seat, episode, gen)
+    return profiles, history
+
+
+@torch.no_grad()
+def evaluate(model: OpponentModel, styles: torch.Tensor, lengths: Sequence[int], device, repeats: int = 4,
+             seed: int = 0) -> Dict:
+    """Exact value, captured fraction and exploitability of the model against each style, per history length."""
+    model.eval()
+    out = evaluate_policies(
+        lambda history, context, n: model_profile(model, context, torch.full((context.shape[0],), n, device=device)),
+        styles, lengths, device, repeats, seed)
+    model.train()
+    return out
+
+
+@torch.no_grad()
+def evaluate_policies(policy_at, styles: torch.Tensor, lengths: Sequence[int], device, repeats: int = 4,
+                      seed: int = 0) -> Dict:
+    """Score any in-context method exactly. ``policy_at(history, context, n)`` returns the method's per-node tables
+    ``[E, cards, actions]`` after the first ``n`` hands of each history (``context`` is the history as tokens)."""
+    game = pop.game()
+    k = max(lengths)
+    profiles, history = evaluation_histories(styles, k, device, repeats, seed)
+    e = profiles[0].shape[0]
     context = hand_tokens(history, game).view(e, k, -1)
 
     eq_value = seat_averaged_value(game, equilibrium_tables(device), profiles, device)
@@ -171,11 +192,10 @@ def evaluate(model: OpponentModel, styles: torch.Tensor, lengths: Sequence[int],
     out["equilibrium_value"] = per_opponent(eq_value)
     out["best_response_value"] = per_opponent(br_value)
     for n in lengths:
-        prof = model_profile(model, context, torch.full((e,), n, device=device))
+        prof = policy_at(history, context, n)
         v = seat_averaged_value(game, prof, profiles, device)
         captured = (v - eq_value) / (br_value - eq_value).clamp(min=1e-9)
         out["value"].append(per_opponent(v))
         out["captured"].append(per_opponent(captured))
         out["exploitability"].append(per_opponent(exploitability(game.batched(e, device=device), prof)))
-    model.train()
     return out
