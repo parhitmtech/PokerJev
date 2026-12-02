@@ -39,6 +39,54 @@ def card_text(cid: int) -> str:
     return RANKS[cid % 13] + SUITS[cid // 13]
 
 
+class RiverTree:
+    """The river betting tree for a pot (split equally), the stacks behind, and a bet menu. Shared by ``RiverGame``
+    (one board, NumPy) and ``RiverBatch`` (many boards, torch), so both solve exactly the same game."""
+
+    def __init__(self, pot: int, stack: int, bet_fractions=(0.5, 1.0), allin: bool = True, max_raises: int = 2):
+        self.pot, self.stack = pot, stack
+        self.bet_fractions, self.allin, self.max_raises = tuple(bet_fractions), allin, max_raises
+        self.decision_nodes: List[Node] = []
+        half = pot // 2
+        self.root = self._build("", (half, half), player=0, raises=0)
+
+    def _bet_sizes(self, contrib, player) -> List[int]:
+        owed = max(contrib) - contrib[player]
+        behind = self.pot // 2 + self.stack - contrib[player]  # chips this player still has
+        room = behind - owed  # what a raise can add on top of the call
+        if room <= 0:
+            return []
+        pot_after_call = sum(contrib) + owed
+        sizes = {min(max(int(round(f * pot_after_call)), 1), room) for f in self.bet_fractions}
+        if self.allin:
+            sizes.add(room)
+        return sorted(sizes)
+
+    def _build(self, history, contrib, player, raises) -> Node:
+        owed = max(contrib) - contrib[player]
+        bets = self._bet_sizes(contrib, player) if raises < self.max_raises else []
+        actions = ([FOLD] if owed else []) + [CALL] + [f"b{s}" for s in bets]
+        node = Node("decision", history, player=player, actions=actions, contrib=contrib)
+        node.index = len(self.decision_nodes)
+        self.decision_nodes.append(node)
+        for a in actions:
+            seq = f"{history}-{a}" if history else a
+            if a == FOLD:
+                node.children[a] = Node("terminal", seq, contrib=contrib, folder=player)
+            elif a == CALL:
+                c = list(contrib)
+                c[player] = max(contrib)
+                if owed or history:  # a call, or a check behind a check: showdown
+                    node.children[a] = Node("terminal", seq, contrib=tuple(c))
+                else:
+                    node.children[a] = self._build(seq, tuple(c), 1 - player, raises)
+            else:
+                c = list(contrib)
+                c[player] = max(contrib) + int(a[1:])
+                node.children[a] = self._build(seq, tuple(c), 1 - player, raises + 1)
+        return node
+
+
 class RiverGame:
     def __init__(
         self,
@@ -78,9 +126,8 @@ class RiverGame:
         self.weight = compatible / z
         self.weighted_showdown = self.weight * self.showdown
 
-        self.decision_nodes: List[Node] = []
-        half = pot // 2
-        self.root = self._build("", (half, half), player=0, raises=0)
+        tree = RiverTree(pot, stack, bet_fractions, allin, max_raises)
+        self.root, self.decision_nodes = tree.root, tree.decision_nodes
 
     # ------------------------------------------------------------------ ranges
 
@@ -106,44 +153,6 @@ class RiverGame:
 
     def initial_reach(self):
         return self.r0.copy(), self.r1.copy()
-
-    # ------------------------------------------------------------------ tree
-
-    def _bet_sizes(self, contrib, player) -> List[int]:
-        owed = max(contrib) - contrib[player]
-        behind = self.pot // 2 + self.stack - contrib[player]  # chips this player still has
-        room = behind - owed  # what a raise can add on top of the call
-        if room <= 0:
-            return []
-        pot_after_call = sum(contrib) + owed
-        sizes = {min(max(int(round(f * pot_after_call)), 1), room) for f in self.bet_fractions}
-        if self.allin:
-            sizes.add(room)
-        return sorted(sizes)
-
-    def _build(self, history, contrib, player, raises) -> Node:
-        owed = max(contrib) - contrib[player]
-        bets = self._bet_sizes(contrib, player) if raises < self.max_raises else []
-        actions = ([FOLD] if owed else []) + [CALL] + [f"b{s}" for s in bets]
-        node = Node("decision", history, player=player, actions=actions, contrib=contrib)
-        node.index = len(self.decision_nodes)
-        self.decision_nodes.append(node)
-        for a in actions:
-            seq = f"{history}-{a}" if history else a
-            if a == FOLD:
-                node.children[a] = Node("terminal", seq, contrib=contrib, folder=player)
-            elif a == CALL:
-                c = list(contrib)
-                c[player] = max(contrib)
-                if owed or history:  # a call, or a check behind a check: showdown
-                    node.children[a] = Node("terminal", seq, contrib=tuple(c))
-                else:
-                    node.children[a] = self._build(seq, tuple(c), 1 - player, raises)
-            else:
-                c = list(contrib)
-                c[player] = max(contrib) + int(a[1:])
-                node.children[a] = self._build(seq, tuple(c), 1 - player, raises + 1)
-        return node
 
     # ------------------------------------------------------------------ payoffs
 
