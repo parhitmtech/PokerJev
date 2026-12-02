@@ -22,8 +22,14 @@ rebuilt in phases:
   - CFR+ and exact exploitability for Kuhn, Leduc and river subgames of this game.
   - On an A100, 512 river subgames are solved at once, 54× one board on the CPU.
   - [docs/PHASE2_REPORT.md](docs/PHASE2_REPORT.md)
-- **Next:** opponent modelling (Phase 3), then LLM post-training with solver-graded rewards and a public release
-  (Phase 4). See [docs/ROADMAP.md](docs/ROADMAP.md).
+- **Phase 3: opponent modelling.**
+  - A transformer reads the hands played against an unknown opponent and adapts. On Leduc it goes from capturing 46%
+    of the gap between equilibrium play and the best response to 89% after 100 hands, all measured exactly.
+  - A Bayes-optimal baseline (94% after 100 hands) shows how much is left to learn.
+  - A safety weight traces the trade-off between exploiting and being exploitable.
+  - [docs/PHASE3_REPORT.md](docs/PHASE3_REPORT.md)
+- **Next:** LLM post-training with solver-graded rewards and a public release (Phase 4). See
+  [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Install
 
@@ -100,6 +106,8 @@ src/pokerjev/
   agents/      the Agent interface, fixed baselines, the legacy-network agent
   arena/       duplicate matches with confidence intervals; the pokerjev-eval command
   solvers/     CFR+ and exploitability: Kuhn, Leduc, river subgames (one on CPU, batches on GPU); pokerjev-solve
+  opponents/   Phase 3: the Leduc opponent population, a GPU simulator, the transformer opponent model and its
+               training, and the Bayesian baseline
 scripts/       bench/ (benchmarks, all-hands check), slurm/ (SOL jobs), play_and_train.py, train_ddp.py
 checkpoints/   legacy/: the original trained strategy and value networks
 results/       raw JSON from every reported measurement
