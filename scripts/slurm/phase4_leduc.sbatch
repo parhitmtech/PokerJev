@@ -11,6 +11,7 @@
 # Once, on a login node (the model is about 16 GB; it goes to scratch, not home):
 #     cd ~/PokerJev && git fetch && git checkout phase4/llm-leduc && git pull
 #     .venv-sol/bin/pip install -q -e ".[dev,gpu,llm]"
+#     .venv-sol/bin/pip uninstall -y kernels   # else transformers fetches Hub kernels on CUDA, which fails offline
 #     HF_HOME=/scratch/$USER/hf .venv-sol/bin/hf download Qwen/Qwen3-8B
 # Then:
 #     sbatch scripts/slurm/phase4_leduc.sbatch
