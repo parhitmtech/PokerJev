@@ -1,0 +1,103 @@
+{
+ "source": "SOL job 3064214 task 2: compare_opponent_models.py --max-hands 20 --repeats 1 --sampled 32 (held-out block, rounded to 4 places)",
+ "lengths": [
+  0,
+  1,
+  2,
+  5,
+  10,
+  20
+ ],
+ "methods": {
+  "transformer (value_safety_0.0, value, safety 0.0)": {
+   "captured": [
+    0.6517,
+    0.6771,
+    0.6992,
+    0.7269,
+    0.7687,
+    0.8344
+   ],
+   "exploitability": [
+    2.45,
+    2.3486,
+    2.344,
+    2.342,
+    2.3512,
+    2.4615
+   ]
+  },
+  "transformer (safety_0.0, imitation, safety 0.0)": {
+   "captured": [
+    0.4403,
+    0.4854,
+    0.5117,
+    0.579,
+    0.63,
+    0.7137
+   ],
+   "exploitability": [
+    1.754,
+    1.7769,
+    1.7651,
+    1.7997,
+    1.8784,
+    2.0126
+   ]
+  },
+  "Bayes (posterior over 2,916 styles)": {
+   "captured": [
+    0.6663,
+    0.6891,
+    0.717,
+    0.7441,
+    0.7736,
+    0.8252
+   ],
+   "exploitability": [
+    2.4167,
+    2.6052,
+    2.5641,
+    2.4745,
+    2.4937,
+    2.6536
+   ]
+  },
+  "MAP (best response to the most likely style)": {
+   "captured": [
+    0.5935,
+    0.3981,
+    0.4982,
+    0.5464,
+    0.6651,
+    0.7284
+   ],
+   "exploitability": [
+    2.25,
+    2.8958,
+    2.7724,
+    3.1776,
+    2.9706,
+    2.7453
+   ]
+  },
+  "equilibrium": {
+   "captured": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "exploitability": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ }
+}

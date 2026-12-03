@@ -60,6 +60,7 @@ def main():
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--repeats", type=int, default=4)
     ap.add_argument("--max-hands", type=int, default=max(EVAL_LENGTHS))
+    ap.add_argument("--sampled", type=int, default=64, help="held-out styles sampled from the training box")
     ap.add_argument("--no-baselines", action="store_true", help="score only the transformers (the baselines' results "
                     "for the same histories are in results/phase3/comparison.json)")
     ap.add_argument("--mix", type=float, nargs="*", default=[],
@@ -68,7 +69,7 @@ def main():
     args = ap.parse_args()
     device = torch.device(args.device)
     lengths = [n for n in EVAL_LENGTHS if n <= args.max_hands]
-    styles = evaluation_styles()
+    styles = evaluation_styles(args.sampled)
     k = max(lengths)
 
     methods, mixed = {}, {}

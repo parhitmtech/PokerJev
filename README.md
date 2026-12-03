@@ -30,7 +30,13 @@ rebuilt in phases:
   - A safety weight traces the trade-off between exploiting and being exploitable. A KL penalty toward the
     equilibrium, shaped by value, beats mixing the equilibrium in: 74% vs 64% captured at the same exploitability.
   - [docs/PHASE3_REPORT.md](docs/PHASE3_REPORT.md)
-- **Next:** LLM post-training with solver-graded rewards and a public release (Phase 4). See
+- **Phase 4: LLM post-training with solver-graded rewards** (in progress).
+  - Qwen3-8B with LoRA, trained on Leduc with exact rewards, its strategy read out exactly from next-token
+    probabilities. From −51% to 57% captured on held-out opponents, once an entropy bonus stopped the policy
+    collapsing, but with one fixed strategy: it did not learn to use the opponent's history.
+  - Next, hold'em river decisions graded by the Phase 2 solver.
+  - [docs/PHASE4_REPORT.md](docs/PHASE4_REPORT.md)
+- **Next:** a public release. See
   [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Install
