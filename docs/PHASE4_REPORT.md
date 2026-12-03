@@ -274,8 +274,8 @@ from this one) are the open questions.
 **The Hub.** [scripts/publish_hf.py](../scripts/publish_hf.py) stages and uploads the river adapter (with its model
 card, [release/river_model_card.md](../release/river_model_card.md)) and the river spots (with readable fields added:
 the hand, the betting so far, the options and the full prompt;
-[release/river_dataset_card.md](../release/river_dataset_card.md)). The repos are created private, to be checked
-before they are made public. The Leduc adapter is not published: it plays one fixed strategy, which the Phase 3
+[release/river_dataset_card.md](../release/river_dataset_card.md)). Published:
+[parhitm/pokerjev-qwen3-8b-river](https://huggingface.co/parhitm/pokerjev-qwen3-8b-river) and [parhitm/pokerjev-river-spots](https://huggingface.co/datasets/parhitm/pokerjev-river-spots). The Leduc adapter is not published: it plays one fixed strategy, which the Phase 3
 methods do better.
 
 ## Next
