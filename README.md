@@ -39,9 +39,12 @@ rebuilt in phases:
     the opponent's history.
   - Both needed an explicit answer to the policy collapsing to certainty: an entropy bonus, and on the river,
     values normalized per decision.
-  - `LLMPlayer.decide(state, history)` plays with a trained adapter (below).
+  - `LLMPlayer.decide(state, history)` plays with a trained adapter (below): 79 ms per decision on an A100, 7.8 GB
+    with 4-bit weights.
+  - On the Hugging Face Hub: the model, [parhitm/pokerjev-qwen3-8b-river](https://huggingface.co/parhitm/pokerjev-qwen3-8b-river), and the 110k solver-graded
+    decisions, [parhitm/pokerjev-river-spots](https://huggingface.co/datasets/parhitm/pokerjev-river-spots).
   - [docs/PHASE4_REPORT.md](docs/PHASE4_REPORT.md)
-- **Next:** the models and data on the Hugging Face Hub. See [docs/ROADMAP.md](docs/ROADMAP.md).
+- **Next:** see [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ### Asking the model for a decision
 
@@ -49,7 +52,7 @@ rebuilt in phases:
 # pip install -e ".[llm]"   (Python 3.11+; about 17 GB of GPU memory for Qwen3-8B in bfloat16)
 from pokerjev.llm.player import LLMPlayer, RiverState
 
-player = LLMPlayer.from_pretrained("runs/phase4/river_norm_ent0.3/adapter")  # or a Hub id
+player = LLMPlayer.from_pretrained("parhitm/pokerjev-qwen3-8b-river")  # or a local adapter folder
 state = RiverState(board="Ks 9d 5h 2c 2s", hand="Ac Kd", pot=100, stack=400, actions=["check", "bet 50"])
 decision = player.decide(state)  # samples from the model's strategy; greedy=True takes the most likely action
 print(decision.action, decision.probabilities)
