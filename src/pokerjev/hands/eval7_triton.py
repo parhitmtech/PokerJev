@@ -11,7 +11,10 @@ What changes on the GPU:
 * **Tables in global memory.** HIGH, TOP5 and STRAIGHT are 8192 int32 each (96 KB together); every lookup is a
   gather that the GPU's caches absorb, since all programs read the same small tables.
 
-Cards are int32 ids ``suit * 13 + rank``, row-major ``[batch, N]`` with 5 <= N <= 7.
+Cards are ids ``suit * 13 + rank``, row-major ``[batch, N]`` with 5 <= N <= 7, of any integer type. The kernel loads
+them as they are and widens them in registers, so the narrowest type is the cheapest: as uint8 a hand costs 7 bytes
+read and 4 written. (Converting to int32 first, as this wrapper once did, cost a separate pass that read and wrote
+every hand again: 116 bytes per hand from int64 cards.)
 """
 
 from __future__ import annotations
@@ -45,7 +48,7 @@ def _eval7_kernel(cards_ptr, out_ptr, high_ptr, top5_ptr, straight_ptr, n_hands,
     s2 = zero
     s3 = zero
     for k in tl.static_range(N):
-        c = tl.load(cards_ptr + offs * N + k, mask=live, other=0)
+        c = tl.load(cards_ptr + offs * N + k, mask=live, other=0).to(tl.int32)
         rank = c % 13
         suit = c // 13
         b = (zero + 1) << rank
@@ -96,10 +99,13 @@ def _eval7_kernel(cards_ptr, out_ptr, high_ptr, top5_ptr, straight_ptr, n_hands,
 
 
 def evaluate(cards: torch.Tensor, block: int = 256) -> torch.Tensor:
-    """Same contract as ``eval7.evaluate``: ``[batch, 5..7]`` card ids -> int32 scores ``[batch]``."""
+    """Same contract as ``eval7.evaluate``: ``[batch, 5..7]`` card ids -> int32 scores ``[batch]``. Pass uint8 ids for
+    the least memory traffic; any integer type works, read as it is."""
     if cards.dim() != 2 or not 5 <= cards.shape[1] <= 7:
         raise ValueError(f"expected [batch, 5..7] card ids, got {tuple(cards.shape)}")
-    cards = cards.to(torch.int32).contiguous()
+    if cards.dtype.is_floating_point or cards.dtype == torch.bool:
+        raise TypeError(f"card ids must be integers, not {cards.dtype}")
+    cards = cards.contiguous()
     n = cards.shape[0]
     out = torch.empty(n, dtype=torch.int32, device=cards.device)
     high_t, top5_t, straight_t = eval7.tables(str(cards.device))

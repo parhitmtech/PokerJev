@@ -228,15 +228,24 @@ class LLMPlayer:
     def __init__(self, model, codec, temperature: float = 1.0):
         self.model, self.codec, self.temperature = model, codec, temperature
         self.game = leduc()
-        self._leduc = self._river = None
+        self._leduc = self._river = self._fast = None
+
+    def enable_fast(self, lengths: Sequence[int] = (64, 128, 256), compile: bool = True) -> None:
+        """River decisions as one forward pass each after the rules, computed once, replayed as a CUDA graph
+        (``llm.fast``). For a GPU, with fixed weights."""
+        from pokerjev.llm.fast import FastDecisions
+        from pokerjev.llm.river_text import RULES
+
+        self._fast = FastDecisions(self._river_llm(), self.codec.prefix_ids(RULES + "\n\n"), lengths, compile)
 
     @classmethod
     def from_pretrained(cls, adapter: Union[str, Path], base_model: Optional[str] = None, device=None,
-                        temperature: Optional[float] = None, merge: bool = True) -> "LLMPlayer":
+                        temperature: Optional[float] = None, merge: bool = True, fast: bool = False) -> "LLMPlayer":
         """Load a base model and a LoRA adapter (a local folder or a Hugging Face Hub id). The base model and the
         temperature come from the adapter's files (adapter_config.json, temperature.json) unless given. With
         ``merge`` (the default) the adapter is folded into the weights: the same strategy (to bfloat16 rounding),
-        1.8x faster per decision on an A100 (docs/PHASE4_REPORT.md, "What it costs to run")."""
+        1.8x faster per decision on an A100 (docs/PHASE4_REPORT.md, "What it costs to run"). ``fast`` (on a GPU)
+        calls ``enable_fast``: compiling takes a minute or two the first time each prompt length is met."""
         from peft import PeftConfig, PeftModel
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
@@ -253,7 +262,10 @@ class LLMPlayer:
         model = PeftModel.from_pretrained(base, adapter).eval()
         if merge:
             model = model.merge_and_unload()
-        return cls(model, ChatCodec(tokenizer), temperature)
+        player = cls(model, ChatCodec(tokenizer), temperature)
+        if fast and device.type == "cuda":
+            player.enable_fast()
+        return player
 
     def _leduc_llm(self):
         from pokerjev.llm.policy import LeducLLM
@@ -288,7 +300,8 @@ class LLMPlayer:
                 raise ValueError("river decisions take no history: the model was trained on single spots")
             board, query = river_query(state)
             llm = self._river_llm()
-            p = llm.log_policy(self.codec.prefix_ids(prefix_text(board, state.pot, state.stack)), [query])[0].exp()
+            prefix = self.codec.prefix_ids(prefix_text(board, state.pot, state.stack))
+            p = (self._fast.log_policy(prefix, query) if self._fast else llm.log_policy(prefix, [query])[0]).exp()
             return {text: float(p[k]) for k, (_, text) in enumerate(options(state.pot, state.stack, query[2]))}
         raise TypeError(f"a state is a LeducState or a RiverState, not {type(state).__name__}")
 

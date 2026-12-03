@@ -65,7 +65,9 @@ def bench_evaluators(device, sizes):
         if device.type == "cuda":
             from pokerjev.hands import eval7_triton
 
-            add("eval7 triton", lambda h=hands: eval7_triton.evaluate(h, block=256), n, n)
+            add("eval7 triton", lambda h=hands: eval7_triton.evaluate(h, block=256), n, n)  # int64 cards
+            small = hands.to(torch.uint8)
+            add("eval7 triton, uint8", lambda h=small: eval7_triton.evaluate(h, block=256), n, n)
     return rows
 
 
@@ -112,6 +114,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--out")
+    ap.add_argument("--evaluators-only", action="store_true", help="skip the engine benchmarks")
     args = ap.parse_args()
     device = torch.device(args.device)
     big = device.type == "cuda"
@@ -120,8 +123,10 @@ def main():
 
     print(f"evaluators on {device}")
     ev = bench_evaluators(device, eval_sizes)
-    print(f"engines on {device}")
-    en = bench_engines(device, engine_sizes)
+    en = []
+    if not args.evaluators_only:
+        print(f"engines on {device}")
+        en = bench_engines(device, engine_sizes)
     env = {
         "device": torch.cuda.get_device_name(device) if big else platform.processor() or platform.machine(),
         "torch": torch.__version__,

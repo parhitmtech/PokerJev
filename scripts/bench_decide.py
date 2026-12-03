@@ -14,6 +14,9 @@ Modes:
   per-layer overhead of two forward passes, not the prompt's length.)
 - ``gpu4bit``: the same with the base model quantized to 4-bit NF4 (bitsandbytes), for GPUs with less memory.
 - ``cpu``: bfloat16 on the CPU only: latency on a sample of decisions, throughput and EV loss on a few boards, peak RAM.
+- ``fast``: the merged model through ``llm.fast`` (one forward pass per decision, replayed as a CUDA graph): compile
+  time, ``decide()`` latency, the largest difference from the plain readout's probabilities, and EV loss on every
+  test decision taken one at a time.
 - ``solver``: CFR+ on the test boards, stopped after k iterations, scored on the same spots (with both its average
   and its current strategy), and the time per iteration for one board on this machine's GPU and CPU. A real-time
   player that solves each board itself gets as many iterations as fit in its time budget; this says how good that is.
@@ -32,7 +35,7 @@ from pathlib import Path
 
 import torch
 
-from pokerjev.llm.player import LLMPlayer, RiverState
+from pokerjev.llm.player import LLMPlayer, RiverState, river_query
 from pokerjev.llm.river_data import WIDTH, load
 from pokerjev.llm.river_text import _paths, hand_label, prefix_text
 
@@ -122,6 +125,54 @@ def measure_model(player, examples, device, latency_calls, eval_boards, rng):
     out["batched"] = {"decisions": out["spots"], "boards": len(boards), "seconds": seconds,
                       "decisions_per_s": out["spots"] / seconds, "ms_per_decision": 1e3 * seconds / out["spots"]}
     return out
+
+
+@torch.no_grad()
+def run_fast(args):
+    """The fast path (llm.fast): compile time, decide() latency, agreement with the plain readout, EV loss on every
+    test decision taken one at a time."""
+    device = torch.device("cuda")
+    examples = load(args.spots / "test.jsonl")
+    player, load_s = load_player(args, device)
+    player.model = player.model.merge_and_unload()
+    player._river = None
+    rng = random.Random(0)
+    # One pass per decision without the CUDA graphs first, to separate the two gains
+    player.enable_fast(compile=False)
+    eager = [(ex, rng.randrange(len(ex.queries))) for ex in rng.choices(examples, k=53)]
+    eager_ms = percentiles([timed(player, state_of(ex, i), device) for ex, i in eager][3:])
+    start = time.perf_counter()
+    player.enable_fast()
+    for ex in examples[:12]:  # compile every length the test prompts use
+        for i in range(0, len(ex.queries), 8):
+            player.probabilities(state_of(ex, i))
+    sync(device)
+    result = {"mode": "fast", "load_seconds": load_s, "one_pass_eager_latency": eager_ms,
+              "compile_and_warmup_seconds": time.perf_counter() - start}
+    torch.cuda.reset_peak_memory_stats()
+    picks = [(ex, rng.randrange(len(ex.queries))) for ex in rng.choices(examples, k=args.latency_calls or 200)]
+    result["decide_latency"] = percentiles([timed(player, state_of(ex, i), device) for ex, i in picks])
+    llm = player._river_llm()
+    diffs = []
+    for ex, i in picks[:200]:
+        board, query = river_query(state_of(ex, i))
+        prefix = player.codec.prefix_ids(prefix_text(board, ex.pot, ex.stack))
+        a, b = player._fast.log_policy(prefix, query).exp(), llm.log_policy(prefix, [query])[0].exp()
+        diffs.append(float((a - b).abs().max()))
+    result["max_probability_difference_vs_plain"] = max(diffs)
+    result["mean_probability_difference_vs_plain"] = statistics.fmean(diffs)
+    logps = []
+    t = time.perf_counter()
+    for ex in examples[: args.eval_boards] if args.eval_boards else examples:
+        prefix = player.codec.prefix_ids(prefix_text(ex.board, ex.pot, ex.stack))
+        logps.append(torch.stack([player._fast.log_policy(prefix, q) for q in ex.queries]))
+    sync(device)
+    scored = examples[: len(logps)]
+    result.update(score(logps, scored))
+    result["one_at_a_time_ms"] = 1e3 * (time.perf_counter() - t) / result["spots"]
+    result["memory"] = gpu_memory()
+    result["paths"] = dict(player._fast.stats)
+    return result
 
 
 def gpu_memory():
@@ -214,7 +265,7 @@ def run_solver(args):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--mode", choices=["gpu", "gpu4bit", "cpu", "solver"], required=True)
+    ap.add_argument("--mode", choices=["gpu", "gpu4bit", "cpu", "solver", "fast"], required=True)
     ap.add_argument("--spots", type=Path, required=True)
     ap.add_argument("--adapter", type=Path)
     ap.add_argument("--model", default="Qwen/Qwen3-8B")
@@ -225,7 +276,8 @@ def main():
     args = ap.parse_args()
     if args.mode != "solver" and not args.adapter:
         ap.error("--adapter is needed for the model modes")
-    result = run_solver(args) if args.mode == "solver" else run_model(args, args.mode)
+    run = {"solver": run_solver, "fast": run_fast}.get(args.mode)
+    result = run(args) if run else run_model(args, args.mode)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=1))
     print(json.dumps(result, indent=1))
