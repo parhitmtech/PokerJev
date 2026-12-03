@@ -43,6 +43,12 @@ class ChatCodec:
                 raise ValueError(f"the action word {w!r} is {len(ids)} tokens for this tokenizer; need exactly one")
             self.word_ids[w] = ids[0]
 
+    def token_id(self, text: str) -> int:
+        ids = self.tokenizer.encode(text, add_special_tokens=False)
+        if len(ids) != 1:
+            raise ValueError(f"{text!r} is {len(ids)} tokens for this tokenizer; need exactly one")
+        return ids[0]
+
     def _encode(self, text: str) -> List[int]:
         return self.tokenizer.encode(text, add_special_tokens=False)
 
@@ -60,9 +66,101 @@ def _backbone(model):
     return m.model, m.lm_head
 
 
-class LeducLLM:
+class PromptPolicy:
+    """The shared readout: a prefix run once, then queries that each end where the answer starts, scored over a
+    fixed-width set of option tokens. Subclasses say how a query is encoded (``encode_query``) and which tokens are
+    its options (``option_ids``, ``option_legal``, each ``[width]``)."""
+
+    model = None
+    chunk = 96
+    temperature = 1.0
+
+    def encode_query(self, query) -> List[int]:
+        raise NotImplementedError
+
+    def option_ids(self, query) -> torch.Tensor:
+        raise NotImplementedError
+
+    def option_legal(self, query) -> torch.Tensor:
+        raise NotImplementedError
+
+    def prefix_for(self, example) -> List[int]:
+        raise NotImplementedError
+
+    @property
+    def device(self):
+        return next(self.model.parameters()).device
+
+    def log_policy(self, prefix: List[int], queries: Sequence) -> torch.Tensor:
+        """``[Q, width]`` float32 log-probabilities over each query's options, after the given prefix; ``-inf`` for
+        illegal ones. Differentiable when grad is enabled."""
+        from transformers import DynamicCache
+
+        body, head = _backbone(self.model)
+        dev = self.device
+        out = body(input_ids=torch.tensor([prefix], device=dev), use_cache=True)
+        kv = [(layer.keys, layer.values) for layer in out.cache.layers]
+        p = len(prefix)
+        results = []
+        for start in range(0, len(queries), self.chunk):
+            part = queries[start: start + self.chunk]
+            seqs = [self.encode_query(x) for x in part]
+            q, longest = len(part), max(len(s) for s in seqs)
+            ids = torch.zeros(q, longest, dtype=torch.long)
+            mask = torch.zeros(q, p + longest, dtype=torch.long)
+            mask[:, :p] = 1
+            for i, s in enumerate(seqs):
+                ids[i, : len(s)] = torch.tensor(s)
+                mask[i, p: p + len(s)] = 1
+            cache = DynamicCache(ddp_cache_data=[(k.repeat_interleave(q, 0), v.repeat_interleave(q, 0)) for k, v in kv],
+                                 config=getattr(self.model, "config", None))
+            hidden = body(input_ids=ids.to(dev), attention_mask=mask.to(dev), cache=cache).last_hidden_state
+            last = torch.tensor([len(s) - 1 for s in seqs], device=dev)
+            h = hidden[torch.arange(q, device=dev), last]  # [q, H]
+            opt = torch.stack([self.option_ids(x) for x in part]).to(dev)  # [q, width]
+            legal = torch.stack([self.option_legal(x) for x in part]).to(dev)
+            logits = torch.einsum("qh,qah->qa", h, head.weight[opt]).float()
+            if getattr(head, "bias", None) is not None:
+                logits = logits + head.bias[opt].float()
+            logits = (logits / self.temperature).masked_fill(~legal, float("-inf"))
+            results.append(torch.log_softmax(logits, -1))
+        return torch.cat(results)
+
+    @torch.no_grad()
+    def calibrate_temperature(self, examples, target: float = 0.5, low: float = 1.0, high: float = 100.0) -> float:
+        """The temperature at which the policy's mean entropy over ``examples``' decisions is ``target`` times the
+        maximum (``log`` of the number of legal actions). Sets and returns it. ``examples`` have ``queries`` and
+        ``legal``, and ``prefix_for`` gives their prefix."""
+        saved, self.temperature = self.temperature, 1.0
+        logps, legals = [], []
+        for ex in examples:
+            logps.append(self.log_policy(self.prefix_for(ex), ex.queries).cpu())
+            legals.append(ex.legal)
+        self.temperature = saved
+        logp, legal = torch.cat(logps), torch.cat(legals)
+        logits = logp.masked_fill(~legal, 0.0)
+        max_entropy = legal.float().sum(-1).log().clamp_min(1e-9)
+
+        def ratio(t):
+            lp = torch.log_softmax((logits / t).masked_fill(~legal, float("-inf")), -1).masked_fill(~legal, 0.0)
+            h = -(lp.exp() * lp).sum(-1)
+            several = legal.sum(-1) > 1
+            return float((h / max_entropy)[several].mean())
+
+        lo, hi = low, high
+        if ratio(lo) >= target:
+            self.temperature = lo
+            return lo
+        for _ in range(40):  # bisection in log space; the entropy rises with the temperature
+            mid = (lo * hi) ** 0.5
+            lo, hi = (mid, hi) if ratio(mid) < target else (lo, mid)
+        self.temperature = hi
+        return hi
+
+
+class LeducLLM(PromptPolicy):
     """A language model's strategy for Leduc. Queries are ``(decision node, card)``; cards of the same rank give
-    the same prompt and are computed once."""
+    the same prompt and are computed once. Options are the three action codes (fold, call, raise)."""
 
     def __init__(self, model, codec, game: LimitGame, chunk: int = 96, temperature: float = 1.0):
         self.model, self.codec, self.game, self.chunk = model, codec, game, chunk
@@ -80,10 +178,6 @@ class LeducLLM:
         self.word_ids = torch.tensor(word_ids)
         self.legal = torch.tensor(legal)
 
-    @property
-    def device(self):
-        return next(self.model.parameters()).device
-
     def query_ids(self, node: int, card: int) -> List[int]:
         key = (node, self.game.rank(card))
         if key not in self._query_ids:
@@ -93,40 +187,17 @@ class LeducLLM:
     def prefix_ids(self, hands, indices: Sequence[int]) -> List[int]:
         return self.codec.prefix_ids(prefix_text(self.game, hands, indices))
 
-    def log_policy(self, prefix: List[int], queries: Sequence[Tuple[int, int]]) -> torch.Tensor:
-        """``[Q, 3]`` float32 log-probabilities by action code (fold, call, raise) at each ``(node, card)`` query,
-        after the given prefix; ``-inf`` for illegal actions. Differentiable when grad is enabled."""
-        from transformers import DynamicCache
+    def encode_query(self, query) -> List[int]:
+        return self.query_ids(*query)
 
-        body, head = _backbone(self.model)
-        dev = self.device
-        out = body(input_ids=torch.tensor([prefix], device=dev), use_cache=True)
-        kv = [(layer.keys, layer.values) for layer in out.cache.layers]
-        p = len(prefix)
-        results = []
-        for start in range(0, len(queries), self.chunk):
-            part = queries[start: start + self.chunk]
-            seqs = [self.query_ids(n, c) for n, c in part]
-            q, longest = len(part), max(len(s) for s in seqs)
-            ids = torch.zeros(q, longest, dtype=torch.long)
-            mask = torch.zeros(q, p + longest, dtype=torch.long)
-            mask[:, :p] = 1
-            for i, s in enumerate(seqs):
-                ids[i, : len(s)] = torch.tensor(s)
-                mask[i, p: p + len(s)] = 1
-            cache = DynamicCache(ddp_cache_data=[(k.repeat_interleave(q, 0), v.repeat_interleave(q, 0)) for k, v in kv],
-                                 config=getattr(self.model, "config", None))
-            hidden = body(input_ids=ids.to(dev), attention_mask=mask.to(dev), cache=cache).last_hidden_state
-            last = torch.tensor([len(s) - 1 for s in seqs], device=dev)
-            h = hidden[torch.arange(q, device=dev), last]  # [q, H]
-            node = torch.tensor([n for n, _ in part])
-            w = head.weight[self.word_ids[node].to(dev)]  # [q, 3, H]
-            logits = torch.einsum("qh,qah->qa", h, w).float()
-            if getattr(head, "bias", None) is not None:
-                logits = logits + head.bias[self.word_ids[node].to(dev)].float()
-            logits = (logits / self.temperature).masked_fill(~self.legal[node].to(dev), float("-inf"))
-            results.append(torch.log_softmax(logits, -1))
-        return torch.cat(results)
+    def option_ids(self, query) -> torch.Tensor:
+        return self.word_ids[query[0]]
+
+    def option_legal(self, query) -> torch.Tensor:
+        return self.legal[query[0]]
+
+    def prefix_for(self, example) -> List[int]:
+        return self.prefix_ids(example.hands, example.indices)
 
     @torch.no_grad()
     def strategy(self, prefix: List[int]) -> List[torch.Tensor]:
@@ -140,35 +211,6 @@ class LeducLLM:
             by_rank = probs[i][:, [code for code, _ in legal_words(node)]]  # [ranks, actions]
             tables.append(by_rank.repeat_interleave(game.suits, 0))
         return tables
-
-    @torch.no_grad()
-    def calibrate_temperature(self, examples, target: float = 0.5, low: float = 1.0, high: float = 100.0) -> float:
-        """The temperature at which the policy's mean entropy over ``examples``' decisions is ``target`` times the
-        maximum (``log`` of the number of legal actions). Sets and returns it."""
-        saved, self.temperature = self.temperature, 1.0
-        logps, legals = [], []
-        for ex in examples:
-            logps.append(self.log_policy(self.prefix_ids(ex.hands, ex.indices), ex.queries).cpu())
-            legals.append(ex.legal)
-        self.temperature = saved
-        logp, legal = torch.cat(logps), torch.cat(legals)
-        logits = logp.masked_fill(~legal, 0.0)
-        max_entropy = legal.float().sum(-1).log()
-
-        def ratio(t):
-            lp = torch.log_softmax((logits / t).masked_fill(~legal, float("-inf")), -1).masked_fill(~legal, 0.0)
-            h = -(lp.exp() * lp).sum(-1)
-            return float((h / max_entropy).mean())
-
-        lo, hi = low, high
-        if ratio(lo) >= target:
-            self.temperature = lo
-            return lo
-        for _ in range(40):  # bisection in log space; the entropy rises with the temperature
-            mid = (lo * hi) ** 0.5
-            lo, hi = (mid, hi) if ratio(mid) < target else (lo, mid)
-        self.temperature = hi
-        return hi
 
     def policy_at(self, device):
         """For ``opponents.train.evaluate_policies``: the strategy after the first ``n`` hands of each history."""
@@ -188,3 +230,42 @@ class LeducLLM:
             return [torch.stack([s[d] for s in per_episode]).to(device) for d in range(len(self.nodes))]
 
         return at
+
+
+class RiverLLM(PromptPolicy):
+    """A language model's strategy on hold'em river spots. Queries are ``(pot, stack, node, hand)``; the prefix is
+    the board's (``river_text.prefix_text``). Options are the lettered actions, up to six."""
+
+    WIDTH = 6
+
+    def __init__(self, model, codec, chunk: int = 96, temperature: float = 1.0):
+        from pokerjev.llm.river_text import LETTERS
+
+        self.model, self.codec, self.chunk, self.temperature = model, codec, chunk, temperature
+        self.letters = torch.tensor([codec.token_id(c) for c in LETTERS[: self.WIDTH]])
+        self._query_ids: Dict[tuple, List[int]] = {}
+
+    def encode_query(self, query) -> List[int]:
+        from pokerjev.llm.river_text import query_text
+
+        pot, stack, node, hand = query
+        key = (pot, stack, node, tuple(sorted(hand)))
+        if key not in self._query_ids:
+            self._query_ids[key] = self.codec.query_ids(query_text(pot, stack, node, hand))
+        return self._query_ids[key]
+
+    def option_ids(self, query) -> torch.Tensor:
+        return self.letters
+
+    def option_legal(self, query) -> torch.Tensor:
+        from pokerjev.llm.river_text import tree
+
+        pot, stack, node, _ = query
+        n = len(tree(pot, stack).decision_nodes[node].actions)
+        return torch.arange(self.WIDTH) < n
+
+    def prefix_for(self, example) -> List[int]:
+        from pokerjev.llm.river_text import prefix_text
+
+        return self.codec.prefix_ids(prefix_text(example.board, example.pot, example.stack))
+
