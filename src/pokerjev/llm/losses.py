@@ -44,11 +44,12 @@ def regret(logp: torch.Tensor, values: torch.Tensor, legal: torch.Tensor) -> tor
     return best - (logp.detach().exp() * values.masked_fill(~legal, 0.0)).sum(-1)
 
 
-def entropy(logp: torch.Tensor, legal: torch.Tensor) -> torch.Tensor:
+def entropy(logp: torch.Tensor, legal: torch.Tensor, differentiable: bool = False) -> torch.Tensor:
     """Per decision: the policy's entropy over the legal actions (nats). A fall to near zero early in training is
-    the policy collapsing before it has learned which actions are good."""
+    the policy collapsing before it has learned which actions are good. ``differentiable`` keeps the gradient, for
+    an entropy bonus."""
     legal = legal.to(logp.device)
-    lp = logp.detach().masked_fill(~legal, 0.0)
+    lp = (logp if differentiable else logp.detach()).masked_fill(~legal, 0.0)
     return -(lp.exp() * lp).masked_fill(~legal, 0.0).sum(-1)
 
 

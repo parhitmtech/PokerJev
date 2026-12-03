@@ -171,3 +171,12 @@ def test_temperature_calibration_hits_the_target_entropy():
     assert mean_ratio() < 0.2
     t = llm.calibrate_temperature(examples, 0.5)
     assert t > 1 and abs(mean_ratio() - 0.5) < 0.01
+
+
+def test_entropy_bonus_pushes_toward_uniform():
+    from pokerjev.llm.losses import entropy
+
+    legal = torch.tensor([[True, True, True]])
+    logits = torch.tensor([[2.0, 0.0, -1.0]], requires_grad=True)
+    (-entropy(torch.log_softmax(logits, -1), legal, differentiable=True).sum()).backward()
+    assert logits.grad[0, 0] > 0 and logits.grad[0, 2] < 0  # descending lowers the favourite, raises the least
