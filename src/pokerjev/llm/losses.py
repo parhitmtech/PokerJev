@@ -30,11 +30,20 @@ def grpo_loss(logp: torch.Tensor, values: torch.Tensor, group: int, generator: t
     return -(advantage * logp.gather(1, actions)).mean()
 
 
-def exact_loss(logp: torch.Tensor, values: torch.Tensor, legal: torch.Tensor) -> torch.Tensor:
+def exact_loss(logp: torch.Tensor, values: torch.Tensor, legal: torch.Tensor, normalize: bool = False,
+               eps: float = 1e-6) -> torch.Tensor:
+    """``normalize`` divides each decision's advantages by their spread over the legal actions, so every decision
+    pushes with the same size whatever is at stake, and an entropy bonus has one scale across games (the exact
+    counterpart of GRPO's std normalization). Without it a decision worth a whole pot can make the policy certain
+    in one step."""
     values, legal = values.to(logp.device), legal.to(logp.device)
     lf = legal.float()
     baseline = (values * lf).sum(-1, keepdim=True) / lf.sum(-1, keepdim=True)
-    return -(logp.exp() * (values - baseline) * lf).sum(-1).mean()
+    advantage = (values - baseline) * lf
+    if normalize:
+        std = ((advantage**2).sum(-1, keepdim=True) / lf.sum(-1, keepdim=True)).sqrt()
+        advantage = advantage / (std + eps)
+    return -(logp.exp() * advantage).sum(-1).mean()
 
 
 def regret(logp: torch.Tensor, values: torch.Tensor, legal: torch.Tensor) -> torch.Tensor:

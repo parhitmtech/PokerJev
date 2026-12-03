@@ -63,8 +63,13 @@ def reference_scores(examples):
             out[i, tree(pot, stack).decision_nodes[node].actions.index(CALL)] = 1.0
         return out
 
+    def first(ex):  # always option A: a model stuck on one letter scores this
+        out = torch.zeros_like(ex.values)
+        out[:, 0] = 1.0
+        return out
+
     return {"equilibrium": score(table(lambda ex: ex.equilibrium), examples), "uniform": score(table(uniform), examples),
-            "check_call": score(table(passive), examples)}
+            "check_call": score(table(passive), examples), "always_A": score(table(first), examples)}
 
 
 def main():
@@ -76,6 +81,8 @@ def main():
     ap.add_argument("--group", type=int, default=8)
     ap.add_argument("--no-std", action="store_true")
     ap.add_argument("--kl", type=float, default=0.0)
+    ap.add_argument("--normalize", action="store_true",
+                    help="exact estimator: divide each decision's advantages by their spread (scale-free updates)")
     ap.add_argument("--entropy-bonus", type=float, default=0.0)
     ap.add_argument("--temperature", type=float)
     ap.add_argument("--target-entropy", type=float, default=0.5)
@@ -162,7 +169,7 @@ def main():
             if args.estimator == "grpo":
                 loss = grpo_loss(logp, ex.values, args.group, gen, normalize_std=not args.no_std)
             else:
-                loss = exact_loss(logp, ex.values, ex.legal)
+                loss = exact_loss(logp, ex.values, ex.legal, normalize=args.normalize)
             if args.entropy_bonus:
                 loss = loss - args.entropy_bonus * entropy(logp, ex.legal, differentiable=True).mean()
             if args.kl:
