@@ -39,6 +39,10 @@ def main():
     ap.add_argument("--group", type=int, default=8, help="GRPO: answers sampled per decision")
     ap.add_argument("--no-std", action="store_true", help="GRPO: do not divide advantages by the group's std")
     ap.add_argument("--kl", type=float, default=0.0, help="weight of KL(policy || base model)")
+    ap.add_argument("--temperature", type=float,
+                    help="policy temperature; by default calibrated on the base model (see --target-entropy)")
+    ap.add_argument("--target-entropy", type=float, default=0.5,
+                    help="calibrate the temperature so the base model's entropy is this fraction of the maximum")
     ap.add_argument("--steps", type=int, default=600)
     ap.add_argument("--episodes", type=int, default=8, help="opponents (histories) per step")
     ap.add_argument("--queries", type=int, default=16, help="decisions per history")
@@ -72,9 +76,22 @@ def main():
                                                 target_modules=LORA_TARGETS, task_type="CAUSAL_LM"))
     game = pop.game()
     llm = LeducLLM(model, ChatCodec(tokenizer), game, chunk=args.chunk)
+    if args.temperature is None:
+        saved = None
+        if args.adapter and (args.adapter / "temperature.json").exists():
+            saved = json.loads((args.adapter / "temperature.json").read_text())["temperature"]
+        if saved is not None:
+            llm.temperature = saved
+        else:
+            model.eval()
+            calibration = sample_examples(16, args.max_hands, args.queries, torch.Generator().manual_seed(999))
+            llm.calibrate_temperature(calibration, args.target_entropy)
+            model.train()
+    else:
+        llm.temperature = args.temperature
     trainable = [p for p in model.parameters() if p.requires_grad]
     config = {**{k: (str(v) if isinstance(v, Path) else v) for k, v in vars(args).items()},
-              "trainable_parameters": sum(p.numel() for p in trainable),
+              "trainable_parameters": sum(p.numel() for p in trainable), "policy_temperature": llm.temperature,
               "device_name": torch.cuda.get_device_name(device) if device.type == "cuda" else "cpu",
               "torch": torch.__version__}
     (args.out / "config.json").write_text(json.dumps(config, indent=2))
@@ -143,6 +160,7 @@ def main():
             print(rec, flush=True)
         if step % args.eval_every == 0 or step == args.steps:
             model.save_pretrained(args.out / "adapter")
+            (args.out / "adapter" / "temperature.json").write_text(json.dumps({"temperature": llm.temperature}))
             run_eval(step)
     print(f"done in {time.perf_counter() - start:.0f} s -> {args.out}", flush=True)
 

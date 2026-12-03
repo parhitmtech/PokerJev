@@ -1,7 +1,9 @@
 """A causal language model as a Leduc strategy, read out exactly.
 
 At a decision the model is asked for one word. Its strategy there is the next-token distribution restricted to the
-legal action words and renormalized: ``pi(a) ∝ p(word(a))``. No sampling or parsing is involved, so a model's whole
+legal action words, at a temperature: ``pi(a) ∝ exp(logit(word(a)) / temperature)``. (An instruction-tuned model is
+nearly certain of its answer at temperature 1, so every sampled answer is the same and a policy gradient has nothing
+to compare; ``calibrate_temperature`` picks one that leaves room to explore.) No sampling or parsing is involved, so a model's whole
 strategy (every decision node, every card) can be read out and scored by the solver like any other method.
 
 **Shared prefix.** The rules and the history are the same for every decision against one history. The prefix is run
@@ -62,8 +64,9 @@ class LeducLLM:
     """A language model's strategy for Leduc. Queries are ``(decision node, card)``; cards of the same rank give
     the same prompt and are computed once."""
 
-    def __init__(self, model, codec, game: LimitGame, chunk: int = 96):
+    def __init__(self, model, codec, game: LimitGame, chunk: int = 96, temperature: float = 1.0):
         self.model, self.codec, self.game, self.chunk = model, codec, game, chunk
+        self.temperature = temperature
         self.nodes = game.decision_nodes
         self._query_ids: Dict[Tuple[int, int], List[int]] = {}
         # Per node: the three action-code slots' word ids (padding with any id) and the legal mask.
@@ -121,7 +124,7 @@ class LeducLLM:
             logits = torch.einsum("qh,qah->qa", h, w).float()
             if getattr(head, "bias", None) is not None:
                 logits = logits + head.bias[self.word_ids[node].to(dev)].float()
-            logits = logits.masked_fill(~self.legal[node].to(dev), float("-inf"))
+            logits = (logits / self.temperature).masked_fill(~self.legal[node].to(dev), float("-inf"))
             results.append(torch.log_softmax(logits, -1))
         return torch.cat(results)
 
@@ -137,6 +140,35 @@ class LeducLLM:
             by_rank = probs[i][:, [code for code, _ in legal_words(node)]]  # [ranks, actions]
             tables.append(by_rank.repeat_interleave(game.suits, 0))
         return tables
+
+    @torch.no_grad()
+    def calibrate_temperature(self, examples, target: float = 0.5, low: float = 1.0, high: float = 100.0) -> float:
+        """The temperature at which the policy's mean entropy over ``examples``' decisions is ``target`` times the
+        maximum (``log`` of the number of legal actions). Sets and returns it."""
+        saved, self.temperature = self.temperature, 1.0
+        logps, legals = [], []
+        for ex in examples:
+            logps.append(self.log_policy(self.prefix_ids(ex.hands, ex.indices), ex.queries).cpu())
+            legals.append(ex.legal)
+        self.temperature = saved
+        logp, legal = torch.cat(logps), torch.cat(legals)
+        logits = logp.masked_fill(~legal, 0.0)
+        max_entropy = legal.float().sum(-1).log()
+
+        def ratio(t):
+            lp = torch.log_softmax((logits / t).masked_fill(~legal, float("-inf")), -1).masked_fill(~legal, 0.0)
+            h = -(lp.exp() * lp).sum(-1)
+            return float((h / max_entropy).mean())
+
+        lo, hi = low, high
+        if ratio(lo) >= target:
+            self.temperature = lo
+            return lo
+        for _ in range(40):  # bisection in log space; the entropy rises with the temperature
+            mid = (lo * hi) ** 0.5
+            lo, hi = (mid, hi) if ratio(mid) < target else (lo, mid)
+        self.temperature = hi
+        return hi
 
     def policy_at(self, device):
         """For ``opponents.train.evaluate_policies``: the strategy after the first ``n`` hands of each history."""

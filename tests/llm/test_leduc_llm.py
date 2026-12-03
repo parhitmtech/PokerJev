@@ -148,3 +148,26 @@ def test_grpo_without_std_weights_decisions_by_their_stakes():
     legal = torch.tensor([[True, True, False]])
     h = entropy(torch.log_softmax(torch.zeros(1, 3).masked_fill(~legal, float("-inf")), -1), legal)
     assert torch.allclose(h, torch.log(torch.tensor([2.0])))
+
+
+def test_temperature_calibration_hits_the_target_entropy():
+    from pokerjev.llm.losses import entropy
+
+    _, llm = _tiny_llm(chunk=64)
+    head = llm.model.lm_head
+    with torch.no_grad():
+        head.weight.mul_(3000)  # a very confident model, like an instruction-tuned one
+    examples = sample_examples(3, 4, 8, torch.Generator().manual_seed(1))
+
+    def mean_ratio():
+        hs, mx = [], []
+        with torch.no_grad():
+            for ex in examples:
+                lp = llm.log_policy(llm.prefix_ids(ex.hands, ex.indices), ex.queries)
+                hs.append(entropy(lp, ex.legal))
+                mx.append(ex.legal.float().sum(-1).log())
+        return float((torch.cat(hs) / torch.cat(mx)).mean())
+
+    assert mean_ratio() < 0.2
+    t = llm.calibrate_temperature(examples, 0.5)
+    assert t > 1 and abs(mean_ratio() - 0.5) < 0.01
