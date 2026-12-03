@@ -1,12 +1,24 @@
 # PokerJev
 
-Heads-up no-limit Texas hold'em as a testbed for decision-making under imperfect information. The project has a
-game engine and hand evaluators that run on the GPU, each checked against a simple reference. It has solvers that
-compute equilibria and exact exploitability, and an evaluation arena that reports win rates with confidence
-intervals.
+Heads-up no-limit Texas hold'em as a testbed for decision-making under imperfect information: a game engine and a
+Triton hand evaluator that run on the GPU, solvers that compute equilibria and exact exploitability, an opponent model,
+and a language model post-trained with the solver's rewards into a poker decision model.
 
-It started as the EEE 598 final project, which trained an actor-critic agent by self-play REINFORCE, and is being
-rebuilt in phases:
+**Results in brief.**
+
+- **GPU engine:** a Triton hand evaluator at 12.5 billion hands/s and a batched engine at 24.6 million hands/s on an
+  A100, both exact against reference implementations.
+- **Solvers:** CFR+ with exact exploitability for Leduc and river subgames, 512 river boards solved at once.
+- **Opponent modelling:** a transformer trained on its exact value matches the Bayes-optimal baseline on Leduc
+  (70% → 94% of the exploitable value captured over 100 hands).
+- **LLM decision model:** Qwen3-8B with LoRA, trained with RL on solver-graded rewards, reads a plain-text game state
+  and closes 86% of the gap to equilibrium play on unseen river boards, at 79 ms per decision on an A100. The model and
+  the 110k graded decisions are on the Hugging Face Hub
+  ([model](https://huggingface.co/parhitm/pokerjev-qwen3-8b-river),
+  [dataset](https://huggingface.co/datasets/parhitm/pokerjev-river-spots)).
+
+It started as the EEE 598 final project, which trained an actor-critic agent by self-play REINFORCE, and was rebuilt
+in five phases:
 
 - **Phase 0: foundation.**
   - Audited the original code and fixed the bugs that made it play a different game from hold'em.
@@ -44,7 +56,7 @@ rebuilt in phases:
   - On the Hugging Face Hub: the model, [parhitm/pokerjev-qwen3-8b-river](https://huggingface.co/parhitm/pokerjev-qwen3-8b-river), and the 110k solver-graded
     decisions, [parhitm/pokerjev-river-spots](https://huggingface.co/datasets/parhitm/pokerjev-river-spots).
   - [docs/PHASE4_REPORT.md](docs/PHASE4_REPORT.md)
-- **Next:** see [docs/ROADMAP.md](docs/ROADMAP.md).
+- **What could come next:** see [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ### Asking the model for a decision
 
