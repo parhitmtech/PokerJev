@@ -34,6 +34,9 @@ VENV="${VENV:-.venv-sol}"
 PY="$VENV/bin/python"
 export HF_HOME="${HF_HOME:-/scratch/$USER/hf}"
 export HF_HUB_OFFLINE=1  # the model was downloaded on the login node
+# transformers would fetch optimized kernels (e.g. rotary embeddings) from the Hub on CUDA; offline that fails, so
+# use its built-in PyTorch implementations.
+export USE_HUB_KERNELS=NO
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 mkdir -p runs/phase4
 
