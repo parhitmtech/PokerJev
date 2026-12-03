@@ -1,0 +1,30 @@
+{
+ "source": "SOL jobs 3083254 (solver sweep, first bf16 and 4-bit runs), 3083999 (bf16 and 4-bit) and 3084026 (CPU): scripts/bench_decide.py on the 12,288 river test spots",
+ "model": "Qwen/Qwen3-8B + LoRA r16 (runs/phase4/river_norm_ent0.3)",
+ "latency": "decide() end to end, one decision per call on a random test board: p50 / p99 in ms",
+ "batched": "all of a board's test decisions behind one shared prefix (32 per board), ms per decision",
+ "model_runs": {
+  "a100_bf16_adapter": {"p50_ms": 139.6, "p99_ms": 141.0, "batched_ms": 13.14, "ev_loss": 0.0575, "ev_loss_on_path": 0.0360, "peak_gpu_gb": 17.1},
+  "a100_bf16_merged": {"p50_ms": 78.9, "p99_ms": 79.5, "batched_ms": 8.78, "ev_loss": 0.0579, "ev_loss_on_path": 0.0362, "peak_gpu_gb": 16.8},
+  "a100_bf16_merged_rules_cache": {"p50_ms": 83.2, "p99_ms": 85.7, "p50_ms_second_decision_same_board": 78.9, "batched_ms": 8.80, "ev_loss": 0.0579, "ev_loss_on_path": 0.0362, "peak_gpu_gb": 16.8, "note": "reusing the prompt's keys and values across calls; not kept"},
+  "a100_nf4_4bit": {"p50_ms": 194.2, "p99_ms": 196.7, "batched_ms": 14.16, "ev_loss": 0.0634, "ev_loss_on_path": 0.0398, "peak_gpu_gb": 7.8},
+  "cpu_bf16_16_threads": {"p50_ms": 10909.1, "p99_ms": 12718.5, "batched_ms": 10246.5, "peak_ram_gb": 15.7, "ev_loss_on_64_spots": 0.0766, "note": "SOL CPU node, 16 cores, no GPU; EV loss on 2 boards only"}
+ },
+ "solver": {
+  "what": "CFR+ on the test boards stopped after k iterations, scored on the same spots; the current strategy is better than the average at small k",
+  "ms_per_iteration_one_board": {"a100": 18.44, "cpu_8_threads": 26.14},
+  "sweep": [
+   {"iterations": 1, "average": [0.2202, 0.1151], "current": [0.1618, 0.1192]},
+   {"iterations": 2, "average": [0.2126, 0.1295], "current": [0.1034, 0.0496]},
+   {"iterations": 4, "average": [0.1229, 0.0678], "current": [0.0511, 0.0326]},
+   {"iterations": 8, "average": [0.0702, 0.0369], "current": [0.0306, 0.0207]},
+   {"iterations": 16, "average": [0.0418, 0.0206], "current": [0.0160, 0.0099]},
+   {"iterations": 32, "average": [0.0298, 0.0100], "current": [0.0074, 0.0046]},
+   {"iterations": 64, "average": [0.0243, 0.0046], "current": [0.0051, 0.0019]},
+   {"iterations": 128, "average": [0.0218, 0.0020], "current": [0.0030, 0.0008]},
+   {"iterations": 256, "average": [0.0205, 0.0009], "current": [0.0024, 0.0004]},
+   {"iterations": 1000, "average": [0.0195, 0.0002], "current": [0.0020, 0.0001]}
+  ],
+  "sweep_columns": "[EV loss over all spots, EV loss on path], pots per decision"
+ }
+}

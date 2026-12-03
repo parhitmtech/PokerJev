@@ -87,39 +87,9 @@ class PromptPolicy:
     def prefix_for(self, example) -> List[int]:
         raise NotImplementedError
 
-    # Inference only: keep the last prefix's keys and values, and reuse them for the leading tokens a new prefix shares
-    # with it. Every prompt starts with the same rules, so a call on a new board runs only the board's few tokens, and
-    # a call on the same board runs none. Off by default: in training the weights change between calls.
-    reuse_prefix = False
-    _kv_ids: List[int] = []
-    _kv = None
-
     @property
     def device(self):
         return next(self.model.parameters()).device
-
-    def _prefix_kv(self, body, prefix: List[int]):
-        """The prefix's keys and values per layer, each ``[1, heads, len(prefix), dim]``."""
-        from transformers import DynamicCache
-
-        dev = self.device
-        shared = 0
-        if self.reuse_prefix and self._kv is not None:
-            for a, b in zip(self._kv_ids, prefix):
-                if a != b:
-                    break
-                shared += 1
-            shared = min(shared, len(prefix) - 1)  # always run at least the last token
-        if shared:
-            past = DynamicCache(ddp_cache_data=[(k[:, :, :shared], v[:, :, :shared]) for k, v in self._kv],
-                                config=getattr(self.model, "config", None))
-            out = body(input_ids=torch.tensor([prefix[shared:]], device=dev), cache=past, use_cache=True)
-        else:
-            out = body(input_ids=torch.tensor([prefix], device=dev), use_cache=True)
-        kv = [(layer.keys, layer.values) for layer in out.cache.layers]
-        if self.reuse_prefix:
-            self._kv_ids, self._kv = list(prefix), kv
-        return kv
 
     def log_policy(self, prefix: List[int], queries: Sequence) -> torch.Tensor:
         """``[Q, width]`` float32 log-probabilities over each query's options, after the given prefix; ``-inf`` for
@@ -128,7 +98,8 @@ class PromptPolicy:
 
         body, head = _backbone(self.model)
         dev = self.device
-        kv = self._prefix_kv(body, prefix)
+        out = body(input_ids=torch.tensor([prefix], device=dev), use_cache=True)
+        kv = [(layer.keys, layer.values) for layer in out.cache.layers]
         p = len(prefix)
         results = []
         for start in range(0, len(queries), self.chunk):

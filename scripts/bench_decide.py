@@ -10,6 +10,8 @@ Modes:
 - ``gpu``: Qwen3-8B + the adapter in bfloat16. ``decide()`` latency end to end (one decision per call: tokenizing,
   the whole prompt, reading the options), throughput when a board's decisions are batched behind one shared prefix,
   peak GPU memory, and EV loss on all test spots. Then the same with the adapter merged into the weights.
+  (Reusing the rules' keys and values across calls was tried and saved about 4 of 79 ms: at batch 1 the time is the
+  per-layer overhead of two forward passes, not the prompt's length.)
 - ``gpu4bit``: the same with the base model quantized to 4-bit NF4 (bitsandbytes), for GPUs with less memory.
 - ``cpu``: bfloat16 on the CPU only: latency on a sample of decisions, throughput and EV loss on a few boards, peak RAM.
 - ``solver``: CFR+ on the test boards, stopped after k iterations, scored on the same spots (with both its average
@@ -99,19 +101,15 @@ def timed(player, state, device):
 
 
 @torch.no_grad()
-def measure_model(player, examples, device, latency_calls, eval_boards, rng, reuse=False):
-    """decide() latency on random test decisions (each on a random board; with ``reuse``, also a second decision on
-    the same board), then batched throughput and EV loss over ``eval_boards`` boards."""
+def measure_model(player, examples, device, latency_calls, eval_boards, rng):
+    """decide() latency on random test decisions, then batched throughput and EV loss over ``eval_boards`` boards."""
     llm = player._river_llm()
-    llm.reuse_prefix, llm._kv = reuse, None
     picks = [(ex, rng.randrange(len(ex.queries))) for ex in rng.choices(examples, k=latency_calls + 3)]
-    times, again = [], []
+    times = []
     for k, (ex, i) in enumerate(picks):
         t = timed(player, state_of(ex, i), device)
         if k >= 3:  # the first calls warm up
             times.append(t)
-            if reuse:
-                again.append(timed(player, state_of(ex, rng.randrange(len(ex.queries))), device))
     boards = examples[:eval_boards] if eval_boards else examples
     logps = []
     sync(device)
@@ -120,9 +118,7 @@ def measure_model(player, examples, device, latency_calls, eval_boards, rng, reu
         logps.append(llm.log_policy(player.codec.prefix_ids(prefix_text(ex.board, ex.pot, ex.stack)), ex.queries))
     sync(device)
     seconds = time.perf_counter() - t
-    out = {"reuse_prefix": reuse, "decide_latency": percentiles(times), **score(logps, boards)}
-    if again:
-        out["decide_latency_same_board"] = percentiles(again)
+    out = {"decide_latency": percentiles(times), **score(logps, boards)}
     out["batched"] = {"decisions": out["spots"], "boards": len(boards), "seconds": seconds,
                       "decisions_per_s": out["spots"] / seconds, "ms_per_decision": 1e3 * seconds / out["spots"]}
     return out
@@ -143,10 +139,10 @@ def run_model(args, mode):
     result = {"mode": mode, "load_seconds": load_s, "threads": torch.get_num_threads() if mode == "cpu" else None}
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats()
-    def run(name, reuse):
+    def run(name):
         if device.type == "cuda":
             torch.cuda.reset_peak_memory_stats()
-        result[name] = measure_model(player, examples, device, calls, boards, random.Random(0), reuse)
+        result[name] = measure_model(player, examples, device, calls, boards, random.Random(0))
         if device.type == "cuda":
             result[name]["memory"] = gpu_memory()
         else:
@@ -154,16 +150,13 @@ def run_model(args, mode):
 
             result[name]["peak_ram_gb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**20
 
-    # The adapter as trained, recomputing every prompt; then as LLMPlayer.from_pretrained runs it: merged (not for
-    # 4-bit weights) and reusing the prompt's shared start
+    # The adapter as trained, then as LLMPlayer.from_pretrained runs it: merged into the weights (not for 4-bit ones)
     if mode == "gpu":
-        run("adapter", False)
+        run("adapter")
     if mode != "gpu4bit":
         player.model = player.model.merge_and_unload()
         player._river = None
-        if mode == "gpu":
-            run("merged", False)
-    run("default", True)
+    run("merged" if mode != "gpu4bit" else "adapter")
     return result
 
 

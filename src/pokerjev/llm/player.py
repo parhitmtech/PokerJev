@@ -236,7 +236,7 @@ class LLMPlayer:
         """Load a base model and a LoRA adapter (a local folder or a Hugging Face Hub id). The base model and the
         temperature come from the adapter's files (adapter_config.json, temperature.json) unless given. With
         ``merge`` (the default) the adapter is folded into the weights: the same strategy (to bfloat16 rounding),
-        1.8x faster per decision on an A100 (docs/PHASE4_REPORT.md, 4c)."""
+        1.8x faster per decision on an A100 (docs/PHASE4_REPORT.md, "What it costs to run")."""
         from peft import PeftConfig, PeftModel
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
@@ -260,7 +260,6 @@ class LLMPlayer:
 
         if self._leduc is None:
             self._leduc = LeducLLM(self.model, self.codec, self.game)
-            self._leduc.reuse_prefix = True  # the rules' keys and values are computed once (PromptPolicy)
         self._leduc.temperature = self.temperature
         return self._leduc
 
@@ -269,7 +268,6 @@ class LLMPlayer:
 
         if self._river is None:
             self._river = RiverLLM(self.model, self.codec)
-            self._river.reuse_prefix = True
         self._river.temperature = self.temperature
         return self._river
 
