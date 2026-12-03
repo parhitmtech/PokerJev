@@ -90,20 +90,28 @@ def load_player(args, device, quantize=False):
     return player, time.perf_counter() - start
 
 
+def timed(player, state, device):
+    sync(device)
+    t = time.perf_counter()
+    player.probabilities(state)
+    sync(device)
+    return time.perf_counter() - t
+
+
 @torch.no_grad()
-def measure_model(player, examples, device, latency_calls, eval_boards, rng):
-    """decide() latency on random test decisions, then batched throughput and EV loss over ``eval_boards`` boards."""
-    picks = [(ex, rng.randrange(len(ex.queries))) for ex in rng.choices(examples, k=latency_calls + 3)]
-    times = []
-    for k, (ex, i) in enumerate(picks):
-        state = state_of(ex, i)
-        sync(device)
-        t = time.perf_counter()
-        player.probabilities(state)
-        sync(device)
-        if k >= 3:  # the first calls warm up
-            times.append(time.perf_counter() - t)
+def measure_model(player, examples, device, latency_calls, eval_boards, rng, reuse=False):
+    """decide() latency on random test decisions (each on a random board; with ``reuse``, also a second decision on
+    the same board), then batched throughput and EV loss over ``eval_boards`` boards."""
     llm = player._river_llm()
+    llm.reuse_prefix, llm._kv = reuse, None
+    picks = [(ex, rng.randrange(len(ex.queries))) for ex in rng.choices(examples, k=latency_calls + 3)]
+    times, again = [], []
+    for k, (ex, i) in enumerate(picks):
+        t = timed(player, state_of(ex, i), device)
+        if k >= 3:  # the first calls warm up
+            times.append(t)
+            if reuse:
+                again.append(timed(player, state_of(ex, rng.randrange(len(ex.queries))), device))
     boards = examples[:eval_boards] if eval_boards else examples
     logps = []
     sync(device)
@@ -112,7 +120,9 @@ def measure_model(player, examples, device, latency_calls, eval_boards, rng):
         logps.append(llm.log_policy(player.codec.prefix_ids(prefix_text(ex.board, ex.pot, ex.stack)), ex.queries))
     sync(device)
     seconds = time.perf_counter() - t
-    out = {"decide_latency": percentiles(times), **score(logps, boards)}
+    out = {"reuse_prefix": reuse, "decide_latency": percentiles(times), **score(logps, boards)}
+    if again:
+        out["decide_latency_same_board"] = percentiles(again)
     out["batched"] = {"decisions": out["spots"], "boards": len(boards), "seconds": seconds,
                       "decisions_per_s": out["spots"] / seconds, "ms_per_decision": 1e3 * seconds / out["spots"]}
     return out
@@ -127,26 +137,33 @@ def run_model(args, mode):
     if mode == "cpu":
         torch.set_num_threads(args.threads or torch.get_num_threads())
     examples = load(args.spots / "test.jsonl")
-    rng = random.Random(0)
     player, load_s = load_player(args, device, quantize=mode == "gpu4bit")
     calls = args.latency_calls or (20 if mode == "cpu" else 200)
     boards = args.eval_boards if args.eval_boards is not None else (2 if mode == "cpu" else 0)
     result = {"mode": mode, "load_seconds": load_s, "threads": torch.get_num_threads() if mode == "cpu" else None}
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats()
-    result["adapter"] = measure_model(player, examples, device, calls, boards, rng)
-    if device.type == "cuda":
-        result["adapter"]["memory"] = gpu_memory()
-    else:
-        import resource  # Linux and macOS
+    def run(name, reuse):
+        if device.type == "cuda":
+            torch.cuda.reset_peak_memory_stats()
+        result[name] = measure_model(player, examples, device, calls, boards, random.Random(0), reuse)
+        if device.type == "cuda":
+            result[name]["memory"] = gpu_memory()
+        else:
+            import resource  # Linux and macOS
 
-        result["adapter"]["peak_ram_gb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**20
+            result[name]["peak_ram_gb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**20
+
+    # The adapter as trained, recomputing every prompt; then as LLMPlayer.from_pretrained runs it: merged (not for
+    # 4-bit weights) and reusing the prompt's shared start
     if mode == "gpu":
+        run("adapter", False)
+    if mode != "gpu4bit":
         player.model = player.model.merge_and_unload()
         player._river = None
-        torch.cuda.reset_peak_memory_stats()
-        result["merged"] = measure_model(player, examples, device, calls, boards, random.Random(0))
-        result["merged"]["memory"] = gpu_memory()
+        if mode == "gpu":
+            run("merged", False)
+    run("default", True)
     return result
 
 

@@ -192,3 +192,15 @@ def test_normalized_exact_loss_is_scale_free():
         exact_loss(logp, values * scale, legal, normalize=True).backward()
         grads.append(logits.grad.clone())
     assert torch.allclose(grads[0], grads[1], rtol=1e-3, atol=1e-6)  # the same push whatever the stakes
+
+
+def test_reusing_a_shared_prefix_gives_the_same_policy():
+    _, fresh = _tiny_llm(chunk=64)
+    _, reused = _tiny_llm(chunk=64)
+    reused.reuse_prefix = True
+    a = [10 + (7 * i) % 50 for i in range(120)]
+    b = a[:80] + [10 + (3 * i) % 50 for i in range(30)]  # shares 80 tokens with a
+    queries = [(0, 0), (40, 5), (185, 4)]
+    with torch.no_grad():
+        for prefix in (a, b, b, a[:60], a):  # a new prefix, a shared head, the same one again, a shorter one
+            assert torch.allclose(reused.log_policy(prefix, queries), fresh.log_policy(prefix, queries), atol=1e-5)
