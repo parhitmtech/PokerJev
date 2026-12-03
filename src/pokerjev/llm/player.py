@@ -232,9 +232,11 @@ class LLMPlayer:
 
     @classmethod
     def from_pretrained(cls, adapter: Union[str, Path], base_model: Optional[str] = None, device=None,
-                        temperature: Optional[float] = None) -> "LLMPlayer":
+                        temperature: Optional[float] = None, merge: bool = True) -> "LLMPlayer":
         """Load a base model and a LoRA adapter (a local folder or a Hugging Face Hub id). The base model and the
-        temperature come from the adapter's files (adapter_config.json, temperature.json) unless given."""
+        temperature come from the adapter's files (adapter_config.json, temperature.json) unless given. With
+        ``merge`` (the default) the adapter is folded into the weights: the same strategy (to bfloat16 rounding),
+        1.8x faster per decision on an A100 (docs/PHASE4_REPORT.md, "What it costs to run")."""
         from peft import PeftConfig, PeftModel
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
@@ -249,6 +251,8 @@ class LLMPlayer:
         tokenizer = AutoTokenizer.from_pretrained(base_model)
         base = AutoModelForCausalLM.from_pretrained(base_model, dtype=dtype, use_kernels=False).to(device)
         model = PeftModel.from_pretrained(base, adapter).eval()
+        if merge:
+            model = model.merge_and_unload()
         return cls(model, ChatCodec(tokenizer), temperature)
 
     def _leduc_llm(self):

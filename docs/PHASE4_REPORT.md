@@ -236,6 +236,41 @@ tests check that every decision node is reached from its actions, and that past 
 the training text word for word. The answer is the model's probability for each legal action, read exactly as in
 evaluation; `decide` samples from it or, with `greedy=True`, takes the most likely action.
 
+**What it costs to run** ([scripts/bench_decide.py](../scripts/bench_decide.py),
+[results/phase4/bench_decide.json](../results/phase4/bench_decide.json)). One decision per call, on random test
+boards:
+
+| Setup | Latency p50 (p99) | Batched, per decision | EV loss (on path) | Memory |
+|---|---:|---:|---:|---:|
+| A100, bfloat16, adapter as trained | 140 ms (141) | 13.1 ms | 0.058 (0.036) | 17.1 GB |
+| **A100, bfloat16, adapter merged** (the default) | **79 ms (80)** | **8.8 ms** | 0.058 (0.036) | 16.8 GB |
+| A100, 4-bit NF4 base model | 194 ms (197) | 14.2 ms | 0.063 (0.040) | **7.8 GB** |
+| CPU only, 16 cores, bfloat16 | 10.9 s (12.7) | 10.2 s | — | 15.7 GB RAM |
+
+- **Merging the adapter into the weights is 1.8x faster** at the same strategy (to bfloat16 rounding), so
+  `from_pretrained` merges by default.
+- **4-bit weights fit an 8 GB GPU** at about 10% more EV loss.
+- **Without a GPU it is not real-time:** 11 s per decision.
+- **The latency is per-call overhead, not prompt length.** Keeping the rules' keys and values across calls saved
+  about 4 ms of 79, so it was not kept. At batch 1, each of a call's two forward passes costs about 35–40 ms of
+  per-layer launch overhead in eager PyTorch. CUDA graphs or a serving engine is the fix, not a shorter prompt.
+
+**The solver on the same budget.** CFR+ on one board takes 18 ms per iteration on the A100 (26 ms on 8 CPU cores).
+Stopped after k iterations, its current strategy scores on the same test spots:
+
+| CFR+ iterations | 1 | 2 | 4 | 8 | 16 | 1,000 |
+|---|---:|---:|---:|---:|---:|---:|
+| Time on the A100 | 18 ms | 37 ms | 74 ms | 148 ms | 295 ms | 18 s |
+| EV loss | 0.162 | 0.103 | 0.051 | 0.031 | 0.016 | 0.002 |
+| On path | 0.119 | 0.050 | 0.033 | 0.021 | 0.010 | 0.0001 |
+
+In the 79 ms the model takes, the solver runs 4 iterations and is as good: 0.051 against 0.058. On a CPU the solver
+is far ahead. So on river subgames, which are small enough to solve in real time, the model is not a faster
+substitute for solving. What Phase 4 shows is a training result: a general language model, reading a plain-text
+state, learned near-equilibrium decisions from exact rewards that transfer to unseen boards. Where a solver cannot
+keep up (earlier streets, whose trees are far larger) or a GPU is not available (a much smaller model distilled
+from this one) are the open questions.
+
 **The Hub.** [scripts/publish_hf.py](../scripts/publish_hf.py) stages and uploads the river adapter (with its model
 card, [release/river_model_card.md](../release/river_model_card.md)) and the river spots (with readable fields added:
 the hand, the betting so far, the options and the full prompt;
@@ -247,5 +282,7 @@ methods do better.
 
 - **Longer river training**, if the budget allows: the bonus-0.3 run was still improving at step 600.
 - **A playable Space** for the river model, which needs GPU hosting.
+- **Faster decisions:** CUDA graphs or a serving engine for the batch-1 overhead, and distilling into a 0.6–1.7B
+  model for CPUs.
 - **Opponent modelling with more data**, if the budget allows: far more training steps, or distilling the Phase 3
   transformer's policy into the LLM first and then fine-tuning with the solver's rewards.
