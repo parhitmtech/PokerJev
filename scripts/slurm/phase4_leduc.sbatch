@@ -53,4 +53,4 @@ case "$TASK" in
     3) ARGS=(--estimator grpo --no-std); NAME=grpo_nostd ;;
 esac
 "$PY" scripts/train_llm_leduc.py --model Qwen/Qwen3-8B "${ARGS[@]}" --steps "${STEPS:-600}" \
-    --eval-every 100 --out "runs/phase4/leduc_$NAME"
+    --eval-every 200 --out "runs/phase4/leduc_$NAME"

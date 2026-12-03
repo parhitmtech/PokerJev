@@ -144,7 +144,15 @@ class LeducLLM:
         def at(history, context, n):
             e = context.shape[0]
             k = history.cards.shape[0] // e
-            per_episode = [self.strategy(self.prefix_ids(history, range(i * k, i * k + n))) for i in range(e)]
+            memo = {}  # identical prompts (every history at n = 0) are read out once
+
+            def strategy(prefix):
+                key = tuple(prefix)
+                if key not in memo:
+                    memo[key] = self.strategy(prefix)
+                return memo[key]
+
+            per_episode = [strategy(self.prefix_ids(history, range(i * k, i * k + n))) for i in range(e)]
             return [torch.stack([s[d] for s in per_episode]).to(device) for d in range(len(self.nodes))]
 
         return at
