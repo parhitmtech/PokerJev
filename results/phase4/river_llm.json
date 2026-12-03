@@ -1,0 +1,81 @@
+{
+ "source": "SOL: round 1 (two runs, raw values), round 2 jobs 3076058 and 3076059 (normalized values): Qwen3-8B + LoRA r16, exact estimator, 600 steps of 8 boards x 16 spots, one A100 per run",
+ "model": "Qwen/Qwen3-8B",
+ "lora": {"r": 16, "alpha": 32, "targets": "all linear", "trainable_parameters": 43646976},
+ "policy_temperature": 1.0,
+ "spots": {
+  "configs_pot_stack": ["100:400", "200:300", "60:470"],
+  "train_boards": 3072,
+  "test_boards": 384,
+  "test_spots": 12288,
+  "solver": "CFR+, 1000 iterations per board",
+  "values": "each action's expected value given the hand, both players at equilibrium afterwards, in pots"
+ },
+ "evaluation": "on the 12288 test spots (unseen boards): EV loss = max_a Q(a) - sum_a pi(a) Q(a) in pots, over all spots and over on-path spots only; agreement = the policy's probability on the equilibrium's actions",
+ "reference": {
+  "equilibrium": {"ev_loss": 0.0195, "ev_loss_on_path": 0.0002, "agreement": 0.994},
+  "uniform": {"ev_loss": 0.2202, "ev_loss_on_path": 0.1151, "agreement": 0.432},
+  "check_call": {"ev_loss": 0.2573, "ev_loss_on_path": 0.0608, "agreement": 0.681},
+  "always_A": {"ev_loss": 0.1468, "ev_loss_on_path": 0.1130, "agreement": 0.736}
+ },
+ "runs": {
+  "exact_entropy0.003": {
+   "settings": "exact, raw values (pots), entropy bonus 0.003",
+   "round": 1,
+   "evals": {
+    "0": {"ev_loss": 0.3019, "ev_loss_on_path": 0.1205, "agreement": 0.360},
+    "200": {"ev_loss": 0.1167, "ev_loss_on_path": 0.0952, "agreement": 0.357},
+    "400": {"ev_loss": 0.1167, "ev_loss_on_path": 0.0952, "agreement": 0.357},
+    "600": {"ev_loss": 0.1167, "ev_loss_on_path": 0.0952, "agreement": 0.357}
+   }
+  },
+  "exact_entropy0.01": {
+   "settings": "exact, raw values (pots), entropy bonus 0.01",
+   "round": 1,
+   "evals": {
+    "0": {"ev_loss": 0.3019, "ev_loss_on_path": 0.1205, "agreement": 0.360},
+    "200": {"ev_loss": 0.1167, "ev_loss_on_path": 0.0952, "agreement": 0.357},
+    "400": {"ev_loss": 0.1167, "ev_loss_on_path": 0.0952, "agreement": 0.357},
+    "600": {"ev_loss": 0.1167, "ev_loss_on_path": 0.0952, "agreement": 0.357}
+   }
+  },
+  "norm_ent0.1": {
+   "settings": "exact, values normalized per spot (--normalize), entropy bonus 0.1",
+   "round": 2,
+   "job": 3076058,
+   "evals": {
+    "0": {"ev_loss": 0.3019, "ev_loss_on_path": 0.1205, "agreement": 0.360},
+    "200": {"ev_loss": 0.0782, "ev_loss_on_path": 0.0456, "agreement": 0.803},
+    "400": {"ev_loss": 0.0719, "ev_loss_on_path": 0.0437, "agreement": 0.814},
+    "600": {"ev_loss": 0.0722, "ev_loss_on_path": 0.0436, "agreement": 0.823}
+   },
+   "training": [
+    {"step": 100, "ev_loss": 0.1005, "entropy": 0.0039},
+    {"step": 200, "ev_loss": 0.1418, "entropy": 0.0115},
+    {"step": 300, "ev_loss": 0.0607, "entropy": 0.0386},
+    {"step": 400, "ev_loss": 0.0722, "entropy": 0.0745},
+    {"step": 500, "ev_loss": 0.0121, "entropy": 0.1143}
+   ],
+   "seconds": 3444
+  },
+  "norm_ent0.3": {
+   "settings": "exact, values normalized per spot (--normalize), entropy bonus 0.3",
+   "round": 2,
+   "job": 3076059,
+   "evals": {
+    "0": {"ev_loss": 0.3019, "ev_loss_on_path": 0.1205, "agreement": 0.360},
+    "200": {"ev_loss": 0.0659, "ev_loss_on_path": 0.0406, "agreement": 0.790},
+    "400": {"ev_loss": 0.0596, "ev_loss_on_path": 0.0378, "agreement": 0.803},
+    "600": {"ev_loss": 0.0575, "ev_loss_on_path": 0.0360, "agreement": 0.802}
+   },
+   "training": [
+    {"step": 100, "ev_loss": 0.0699, "entropy": 0.4029},
+    {"step": 200, "ev_loss": 0.0569, "entropy": 0.3814},
+    {"step": 300, "ev_loss": 0.0400, "entropy": 0.5134},
+    {"step": 400, "ev_loss": 0.0618, "entropy": 0.4375},
+    {"step": 500, "ev_loss": 0.0170, "entropy": 0.5364}
+   ],
+   "seconds": 3607
+  }
+ }
+}

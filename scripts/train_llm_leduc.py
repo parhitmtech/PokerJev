@@ -39,6 +39,8 @@ def main():
     ap.add_argument("--group", type=int, default=8, help="GRPO: answers sampled per decision")
     ap.add_argument("--no-std", action="store_true", help="GRPO: do not divide advantages by the group's std")
     ap.add_argument("--kl", type=float, default=0.0, help="weight of KL(policy || base model)")
+    ap.add_argument("--normalize", action="store_true",
+                    help="exact estimator: divide each decision's advantages by their spread (scale-free updates)")
     ap.add_argument("--entropy-bonus", type=float, default=0.0,
                     help="subtract this times the policy's entropy (chips per nat), against early collapse")
     ap.add_argument("--temperature", type=float,
@@ -138,7 +140,7 @@ def main():
             if args.estimator == "grpo":
                 loss = grpo_loss(logp, ex.values, args.group, gen, normalize_std=not args.no_std)
             else:
-                loss = exact_loss(logp, ex.values, ex.legal)
+                loss = exact_loss(logp, ex.values, ex.legal, normalize=args.normalize)
             if args.entropy_bonus:
                 loss = loss - args.entropy_bonus * entropy(logp, ex.legal, differentiable=True).mean()
             if args.kl:

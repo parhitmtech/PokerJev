@@ -180,3 +180,15 @@ def test_entropy_bonus_pushes_toward_uniform():
     logits = torch.tensor([[2.0, 0.0, -1.0]], requires_grad=True)
     (-entropy(torch.log_softmax(logits, -1), legal, differentiable=True).sum()).backward()
     assert logits.grad[0, 0] > 0 and logits.grad[0, 2] < 0  # descending lowers the favourite, raises the least
+
+
+def test_normalized_exact_loss_is_scale_free():
+    legal = torch.tensor([[True, True, True], [True, True, False]])
+    values = torch.tensor([[0.0, 0.01, -0.02], [1.0, -1.0, 0.0]])
+    grads = []
+    for scale in (1.0, 100.0):
+        logits = torch.zeros(2, 3, requires_grad=True)
+        logp = torch.log_softmax(logits.masked_fill(~legal, float("-inf")), -1)
+        exact_loss(logp, values * scale, legal, normalize=True).backward()
+        grads.append(logits.grad.clone())
+    assert torch.allclose(grads[0], grads[1], rtol=1e-3, atol=1e-6)  # the same push whatever the stakes

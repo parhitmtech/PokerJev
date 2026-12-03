@@ -4,7 +4,10 @@
 poker well: on Leduc, to exploit an unknown opponent from the hands it has seen (Phase 4a); on hold'em, to play river
 decisions close to equilibrium (Phase 4b)?
 
-This report covers Phase 4a. Phase 4b (river spots) is in progress.
+**In short.** On hold'em river decisions the trained model beats every simple strategy and closes 86% of the gap
+between the base model and equilibrium play, on boards it never saw. On Leduc it learned a good fixed strategy but not
+to read the opponent from the hands played. In both, the obstacle was the policy collapsing to certainty, and the fix
+was to act on the policy's spread directly.
 
 ## Phase 4a: Leduc against unknown opponents
 
@@ -125,10 +128,108 @@ Policy entropy (nats, over the legal actions; 0.41 at the start for every run):
 **Cost.** About 9.5 A100-hours: two short test runs, six training runs (about 1.4 hours each, 1.7 with the KL
 penalty), and the rescoring of the Phase 3 methods.
 
+## Phase 4b: hold'em river decisions against equilibrium
+
+**Results.**
+
+| | |
+|---|---|
+| **The trained model beats every simple strategy** | On 12,288 decisions from 384 unseen boards it gives up 0.058 pots per decision against an equilibrium opponent (0.036 on the decisions equilibrium play reaches), against 0.302 (0.121) for the base model, 0.147 for always choosing the first option and 0.061 on path for always checking or calling. Equilibrium play gives up 0.019 (0.0002). |
+| **That is 86% of the gap** | between the base model and equilibrium, over all decisions, and 70% on path. |
+| **Raw values collapsed again** | Trained on values in pots, both first runs froze by step 200 at the same strategy, with entropy bonuses of 0.003 and 0.01 too small to matter. |
+| **Normalizing each decision's values fixed it** | Dividing the action values by their spread at each decision makes every decision push equally hard, and the entropy bonus is then in units that do not depend on the pot. With a bonus of 0.3 the entropy stayed at 0.38–0.54 nats; at 0.1 it nearly collapsed (0.004 at step 100) before recovering, and that run finished worse. |
+
+Raw data: [results/phase4/river_llm.json](../results/phase4/river_llm.json).
+
+### Setup
+
+**The spots.** Random boards at three pot and stack sizes (pot 100 with 400 behind, 200 with 300, 60 with 470), 1,024
+training and 128 test boards each, solved with both players holding every hand (CFR+, 1,000 iterations, the Phase 2
+batch solver on the GPU). Each action's value at a decision is its expected value given the hand when both players play
+the equilibrium afterwards, in pots. 32 decisions are drawn per board: three quarters where equilibrium play goes, in
+proportion to how often it goes there, and a quarter uniformly over hands at every node, so the model also sees
+decisions equilibrium play avoids. Test boards share no board with the training boards.
+
+**The prompt.** The rules, the board, the pot and the stacks (one shared prefix per board, its keys and values computed
+once), then the decision:
+
+```
+Your hand: Ac Kd. You are the big blind, first to act.
+River so far: you check, opponent bets 50.
+Options:
+A) fold
+B) call 50
+C) raise to 150
+D) raise to 250
+E) raise to 400 (all-in)
+Answer with the letter only.
+```
+
+Each letter is a single token, so as on Leduc the policy is read exactly from the next-token distribution over the
+legal letters. No temperature calibration was needed: the base model's entropy over the letters was already 0.69
+nats, so the temperature stayed at 1.
+
+**Measures.** *EV loss* at a decision is `max Q(a) − Σ π(a) Q(a)`: what the policy gives up, against an opponent
+playing the equilibrium, by deciding differently there. It is reported over all test decisions and over the on-path
+ones (those equilibrium play reaches); off path, the solver's own strategy is not a best response, which is why
+equilibrium play gives up 0.019 there. *Agreement* is the probability the policy puts on the equilibrium's actions.
+
+**Training.** The exact gradient, which worked best on Leduc; 600 steps of 8 boards x 16 decisions (76,800 graded
+decisions), with the other settings as in 4a.
+
+### Results
+
+On the 12,288 test decisions, at step 600 (EV loss in pots per decision):
+
+| Policy | EV loss | On path | Agreement |
+|---|---:|---:|---:|
+| Equilibrium (CFR+) | 0.019 | 0.0002 | 0.99 |
+| **Qwen3-8B, normalized values, entropy bonus 0.3** | **0.058** | **0.036** | 0.80 |
+| Qwen3-8B, normalized values, entropy bonus 0.1 | 0.072 | 0.044 | 0.82 |
+| Qwen3-8B, raw values, entropy bonus 0.003 or 0.01 | 0.117 | 0.095 | 0.36 |
+| Always the first option (A) | 0.147 | 0.113 | 0.74 |
+| Uniform over the options | 0.220 | 0.115 | 0.43 |
+| Always check or call | 0.257 | 0.061 | 0.68 |
+| Qwen3-8B, zero-shot | 0.302 | 0.121 | 0.36 |
+
+The best run during training (test EV loss, all decisions / on path):
+
+| Step | 0 | 200 | 400 | 600 |
+|---|---:|---:|---:|---:|
+| Bonus 0.3 | 0.302 / 0.121 | 0.066 / 0.041 | 0.060 / 0.038 | 0.058 / 0.036 |
+| Bonus 0.1 | 0.302 / 0.121 | 0.078 / 0.046 | 0.072 / 0.044 | 0.072 / 0.044 |
+
+Policy entropy during training (nats, over the legal options):
+
+| Run | Step 100 | 200 | 300 | 400 | 500 |
+|---|---:|---:|---:|---:|---:|
+| Bonus 0.3 | 0.40 | 0.38 | 0.51 | 0.44 | 0.54 |
+| Bonus 0.1 | 0.004 | 0.011 | 0.039 | 0.074 | 0.114 |
+
+## What 4b shows
+
+1. **Raw values let a few decisions decide everything.** River values range over the whole pot: a decision to call
+   an all-in is worth up to a pot either way, a small bet's decision a few hundredths. With raw values the largest
+   decisions pushed the policy to certainty within 200 steps, and the entropy bonuses that fit the small values were
+   negligible against the large ones. Both runs froze on the same strategy (identical scores at steps 200, 400 and
+   600), as the raw-value runs did on Leduc.
+2. **Normalizing per decision is the fix that carries over.** Divided by their spread, every decision's values are
+   on one scale, so no single decision dominates, and the entropy bonus means the same thing everywhere. This is the
+   exact counterpart of GRPO's division by the group's standard deviation, which was what made GRPO last longest on
+   Leduc.
+3. **The bonus still has to be large enough.** At 0.1 the policy nearly collapsed early and recovered slowly; it
+   spent its first 200 steps nearly deterministic and ended 25% worse than at 0.3.
+4. **Most of the remaining loss is off path.** On path the model gives up 0.036 pots per decision, where the
+   equilibrium gives up almost nothing; the improvement was still continuing at step 600, with the learning rate
+   already decayed.
+
+**Cost.** About 6.5 A100-hours: rendering and solving the spots, a short test, two raw-value runs and two normalized
+runs (about 1 hour each). Phase 4 in all: about 16 A100-hours of the 20 budgeted.
+
 ## Next
 
-- **Phase 4b:** river decisions of PokerJev's hold'em, graded by the Phase 2 solver (expected value of each action with
-  equilibrium play afterwards, exact to within 0.06% of the pot on every board), trained with the setup that avoided
-  collapse here.
+- **Phase 4c (release):** a `decide(state, history)` API over the trained adapters, and the models and spot datasets
+  on the Hugging Face Hub.
+- **Longer river training**, if the budget allows: the bonus-0.3 run was still improving at step 600.
 - **Opponent modelling with more data**, if the budget allows: far more training steps, or distilling the Phase 3
   transformer's policy into the LLM first and then fine-tuning with the solver's rewards.
