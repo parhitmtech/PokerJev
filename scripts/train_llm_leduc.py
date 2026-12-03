@@ -68,7 +68,9 @@ def main():
     gen = torch.Generator().manual_seed(args.seed)
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
-    base = AutoModelForCausalLM.from_pretrained(args.model, dtype=dtype).to(device)
+    # No Hub kernels: transformers would download them (failing offline, as on SOL compute nodes), and they need the
+    # optional `kernels` package. The built-in PyTorch layers are used instead.
+    base = AutoModelForCausalLM.from_pretrained(args.model, dtype=dtype, use_kernels=False).to(device)
     if args.adapter:
         model = PeftModel.from_pretrained(base, args.adapter, is_trainable=args.steps > 0)
     else:
