@@ -226,10 +226,26 @@ Policy entropy during training (nats, over the legal options):
 **Cost.** About 6.5 A100-hours: rendering and solving the spots, a short test, two raw-value runs and two normalized
 runs (about 1 hour each). Phase 4 in all: about 16 A100-hours of the 20 budgeted.
 
+## Phase 4c: release
+
+**`LLMPlayer.decide(state, history)`** ([src/pokerjev/llm/player.py](../src/pokerjev/llm/player.py)) plays with a
+trained adapter. A state is written as a player would say it: cards ("Ac Kd", or "K" in Leduc) and actions ("check",
+"bet 50", "raise to 150"). It is checked against the rules, so an illegal action, a card dealt twice or a decision that
+is the opponent's names the problem. It is then turned into the exact prompt of training, by the same functions. The
+tests check that every decision node is reached from its actions, and that past Leduc hands described this way give
+the training text word for word. The answer is the model's probability for each legal action, read exactly as in
+evaluation; `decide` samples from it or, with `greedy=True`, takes the most likely action.
+
+**The Hub.** [scripts/publish_hf.py](../scripts/publish_hf.py) stages and uploads the river adapter (with its model
+card, [release/river_model_card.md](../release/river_model_card.md)) and the river spots (with readable fields added:
+the hand, the betting so far, the options and the full prompt;
+[release/river_dataset_card.md](../release/river_dataset_card.md)). The repos are created private, to be checked
+before they are made public. The Leduc adapter is not published: it plays one fixed strategy, which the Phase 3
+methods do better.
+
 ## Next
 
-- **Phase 4c (release):** a `decide(state, history)` API over the trained adapters, and the models and spot datasets
-  on the Hugging Face Hub.
 - **Longer river training**, if the budget allows: the bonus-0.3 run was still improving at step 600.
+- **A playable Space** for the river model, which needs GPU hosting.
 - **Opponent modelling with more data**, if the budget allows: far more training steps, or distilling the Phase 3
   transformer's policy into the LLM first and then fine-tuning with the solver's rewards.

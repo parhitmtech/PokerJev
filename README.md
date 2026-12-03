@@ -30,14 +30,34 @@ rebuilt in phases:
   - A safety weight traces the trade-off between exploiting and being exploitable. A KL penalty toward the
     equilibrium, shaped by value, beats mixing the equilibrium in: 74% vs 64% captured at the same exploitability.
   - [docs/PHASE3_REPORT.md](docs/PHASE3_REPORT.md)
-- **Phase 4: LLM post-training with solver-graded rewards** (4a and 4b done, [docs/PHASE4_REPORT.md](docs/PHASE4_REPORT.md)): Qwen3-8B with LoRA, trained on exact solver values, closes 86% of the gap to equilibrium on unseen hold'em river boards.
-  - Qwen3-8B with LoRA, trained on Leduc with exact rewards, its strategy read out exactly from next-token
-    probabilities. From −51% to 57% captured on held-out opponents, once an entropy bonus stopped the policy
-    collapsing, but with one fixed strategy: it did not learn to use the opponent's history.
-  - Next, hold'em river decisions graded by the Phase 2 solver.
+- **Phase 4: LLM post-training with solver-graded rewards.**
+  - Qwen3-8B with LoRA, its strategy read out exactly from next-token probabilities and trained on exact rewards.
+  - Hold'em river decisions graded by the Phase 2 solver: on boards it never saw, it gives up 0.058 pots per
+    decision against an equilibrium opponent, from 0.302 for the base model (equilibrium play: 0.019). That closes
+    86% of the gap, ahead of every simple strategy.
+  - Leduc against unknown opponents: from −51% to 57% captured, but with one fixed strategy; it did not learn to use
+    the opponent's history.
+  - Both needed an explicit answer to the policy collapsing to certainty: an entropy bonus, and on the river,
+    values normalized per decision.
+  - `LLMPlayer.decide(state, history)` plays with a trained adapter (below).
   - [docs/PHASE4_REPORT.md](docs/PHASE4_REPORT.md)
-- **Next:** a public release. See
-  [docs/ROADMAP.md](docs/ROADMAP.md).
+- **Next:** the models and data on the Hugging Face Hub. See [docs/ROADMAP.md](docs/ROADMAP.md).
+
+### Asking the model for a decision
+
+```python
+# pip install -e ".[llm]"   (Python 3.11+; about 17 GB of GPU memory for Qwen3-8B in bfloat16)
+from pokerjev.llm.player import LLMPlayer, RiverState
+
+player = LLMPlayer.from_pretrained("runs/phase4/river_norm_ent0.3/adapter")  # or a Hub id
+state = RiverState(board="Ks 9d 5h 2c 2s", hand="Ac Kd", pot=100, stack=400, actions=["check", "bet 50"])
+decision = player.decide(state)  # samples from the model's strategy; greedy=True takes the most likely action
+print(decision.action, decision.probabilities)
+```
+
+Cards and actions are written as a player would say them. The state is checked against the rules and turned into
+exactly the prompt the model was trained on. For Leduc, `LeducState` is the current hand and `history` is the hands
+played so far against this opponent (`LeducHand`).
 
 ## Install
 
