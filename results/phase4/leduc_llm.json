@@ -1,0 +1,607 @@
+{
+ "source": "SOL jobs 3064214 (round 1) and 3067734 (round 2): Qwen3-8B + LoRA r16, 600 steps, one A100 per arm",
+ "model": "Qwen/Qwen3-8B",
+ "lora": {
+  "r": 16,
+  "alpha": 32,
+  "targets": "all linear",
+  "trainable_parameters": 43646976
+ },
+ "policy_temperature": 6.308411359807382,
+ "zero_shot_at_temperature_1": {
+  "captured": [
+   -0.407,
+   -0.405,
+   -0.446
+  ],
+  "exploitability": [
+   2.367,
+   2.369,
+   2.44
+  ]
+ },
+ "evaluation": "held-out captured (32 sampled styles + archetypes, one history each, up to 20 hands), exploitability in chips per hand; same opponents and histories as comparison_phase3_methods.json",
+ "lengths": [
+  0,
+  5,
+  20
+ ],
+ "runs": {
+  "grpo": {
+   "settings": "GRPO, 8 samples, advantages divided by the group's std, lr 1e-4",
+   "round": 1,
+   "evals": {
+    "0": {
+     "captured": [
+      -0.505,
+      -0.524,
+      -0.607
+     ],
+     "exploitability": [
+      2.342,
+      2.259,
+      2.076
+     ]
+    },
+    "200": {
+     "captured": [
+      0.125,
+      0.131,
+      0.13
+     ],
+     "exploitability": [
+      3.075,
+      3.066,
+      3.066
+     ]
+    },
+    "400": {
+     "captured": [
+      0.367,
+      0.404,
+      0.416
+     ],
+     "exploitability": [
+      2.342,
+      2.49,
+      2.52
+     ]
+    },
+    "600": {
+     "captured": [
+      0.34,
+      0.423,
+      0.424
+     ],
+     "exploitability": [
+      2.85,
+      2.671,
+      2.683
+     ]
+    }
+   },
+   "training": [
+    {
+     "step": 1,
+     "regret": 0.051,
+     "entropy": 0.4097
+    },
+    {
+     "step": 50,
+     "regret": 0.0336,
+     "entropy": 0.2587
+    },
+    {
+     "step": 100,
+     "regret": 0.0414,
+     "entropy": 0.0338
+    },
+    {
+     "step": 200,
+     "regret": 0.0246,
+     "entropy": 0.0189
+    },
+    {
+     "step": 300,
+     "regret": 0.0257,
+     "entropy": 0.0257
+    },
+    {
+     "step": 400,
+     "regret": 0.0322,
+     "entropy": 0.00369
+    },
+    {
+     "step": 500,
+     "regret": 0.0341,
+     "entropy": 0.00248
+    },
+    {
+     "step": 600,
+     "regret": 0.0371,
+     "entropy": 0.000518
+    }
+   ]
+  },
+  "exact": {
+   "settings": "exact expected-value gradient, lr 1e-4",
+   "round": 1,
+   "evals": {
+    "0": {
+     "captured": [
+      -0.505,
+      -0.524,
+      -0.607
+     ],
+     "exploitability": [
+      2.342,
+      2.259,
+      2.076
+     ]
+    },
+    "200": {
+     "captured": [
+      -0.285,
+      -0.285,
+      -0.285
+     ],
+     "exploitability": [
+      2.933,
+      2.933,
+      2.933
+     ]
+    },
+    "400": {
+     "captured": [
+      -0.285,
+      -0.285,
+      -0.285
+     ],
+     "exploitability": [
+      2.933,
+      2.933,
+      2.933
+     ]
+    },
+    "600": {
+     "captured": [
+      -0.285,
+      -0.285,
+      -0.285
+     ],
+     "exploitability": [
+      2.933,
+      2.933,
+      2.933
+     ]
+    }
+   },
+   "training": [
+    {
+     "step": 1,
+     "regret": 0.051,
+     "entropy": 0.4097
+    },
+    {
+     "step": 50,
+     "regret": 0.0329,
+     "entropy": 0.00023
+    },
+    {
+     "step": 100,
+     "regret": 0.0264,
+     "entropy": 0.000101
+    },
+    {
+     "step": 200,
+     "regret": 0.0372,
+     "entropy": 5.25e-05
+    },
+    {
+     "step": 300,
+     "regret": 0.0291,
+     "entropy": 4.61e-05
+    },
+    {
+     "step": 400,
+     "regret": 0.0293,
+     "entropy": 3.8e-05
+    },
+    {
+     "step": 500,
+     "regret": 0.0266,
+     "entropy": 3.11e-05
+    },
+    {
+     "step": 600,
+     "regret": 0.0281,
+     "entropy": 3.34e-05
+    }
+   ]
+  },
+  "grpo_nostd": {
+   "settings": "GRPO without the std division (Dr. GRPO style), lr 1e-4",
+   "round": 1,
+   "evals": {
+    "0": {
+     "captured": [
+      -0.505,
+      -0.524,
+      -0.607
+     ],
+     "exploitability": [
+      2.342,
+      2.259,
+      2.076
+     ]
+    },
+    "200": {
+     "captured": [
+      -0.285,
+      -0.285,
+      -0.285
+     ],
+     "exploitability": [
+      2.933,
+      2.933,
+      2.933
+     ]
+    },
+    "400": {
+     "captured": [
+      -0.285,
+      -0.285,
+      -0.285
+     ],
+     "exploitability": [
+      2.933,
+      2.933,
+      2.933
+     ]
+    },
+    "600": {
+     "captured": [
+      -0.285,
+      -0.285,
+      -0.285
+     ],
+     "exploitability": [
+      2.933,
+      2.933,
+      2.933
+     ]
+    }
+   },
+   "training": [
+    {
+     "step": 1,
+     "regret": 0.051,
+     "entropy": 0.4097
+    },
+    {
+     "step": 50,
+     "regret": 0.0266,
+     "entropy": 0.000493
+    },
+    {
+     "step": 100,
+     "regret": 0.0405,
+     "entropy": 8.93e-05
+    },
+    {
+     "step": 200,
+     "regret": 0.027,
+     "entropy": 9.59e-05
+    },
+    {
+     "step": 300,
+     "regret": 0.0281,
+     "entropy": 2.8e-05
+    },
+    {
+     "step": 400,
+     "regret": 0.034,
+     "entropy": 1.7e-05
+    },
+    {
+     "step": 500,
+     "regret": 0.0454,
+     "entropy": 1.7e-05
+    },
+    {
+     "step": 600,
+     "regret": 0.0439,
+     "entropy": 1.55e-05
+    }
+   ]
+  },
+  "exact_lr1e-5": {
+   "settings": "exact gradient, lr 1e-5",
+   "round": 2,
+   "evals": {
+    "0": {
+     "captured": [
+      -0.505,
+      -0.524,
+      -0.607
+     ],
+     "exploitability": [
+      2.342,
+      2.259,
+      2.076
+     ]
+    },
+    "200": {
+     "captured": [
+      -0.075,
+      -0.163,
+      -0.166
+     ],
+     "exploitability": [
+      2.867,
+      2.882,
+      2.858
+     ]
+    },
+    "400": {
+     "captured": [
+      0.104,
+      0.108,
+      0.105
+     ],
+     "exploitability": [
+      2.653,
+      2.652,
+      2.65
+     ]
+    },
+    "600": {
+     "captured": [
+      0.101,
+      0.105,
+      0.101
+     ],
+     "exploitability": [
+      2.657,
+      2.652,
+      2.654
+     ]
+    }
+   },
+   "training": [
+    {
+     "step": 1,
+     "regret": 0.051,
+     "entropy": 0.4097
+    },
+    {
+     "step": 50,
+     "regret": 0.0255,
+     "entropy": 0.033
+    },
+    {
+     "step": 100,
+     "regret": 0.0527,
+     "entropy": 0.00947
+    },
+    {
+     "step": 200,
+     "regret": 0.0375,
+     "entropy": 0.1997
+    },
+    {
+     "step": 300,
+     "regret": 0.0242,
+     "entropy": 0.00729
+    },
+    {
+     "step": 400,
+     "regret": 0.0187,
+     "entropy": 0.0236
+    },
+    {
+     "step": 500,
+     "regret": 0.0301,
+     "entropy": 0.00714
+    },
+    {
+     "step": 600,
+     "regret": 0.021,
+     "entropy": 0.00667
+    }
+   ]
+  },
+  "exact_entropy0.01": {
+   "settings": "exact gradient + entropy bonus 0.01 (chips per nat), lr 1e-4",
+   "round": 2,
+   "evals": {
+    "0": {
+     "captured": [
+      -0.505,
+      -0.524,
+      -0.607
+     ],
+     "exploitability": [
+      2.342,
+      2.259,
+      2.076
+     ]
+    },
+    "200": {
+     "captured": [
+      0.254,
+      0.258,
+      0.259
+     ],
+     "exploitability": [
+      2.83,
+      2.831,
+      2.857
+     ]
+    },
+    "400": {
+     "captured": [
+      0.562,
+      0.567,
+      0.568
+     ],
+     "exploitability": [
+      2.027,
+      2.031,
+      2.032
+     ]
+    },
+    "600": {
+     "captured": [
+      0.566,
+      0.57,
+      0.569
+     ],
+     "exploitability": [
+      2.042,
+      2.043,
+      2.034
+     ]
+    }
+   },
+   "training": [
+    {
+     "step": 1,
+     "regret": 0.051,
+     "entropy": 0.4097
+    },
+    {
+     "step": 50,
+     "regret": 0.0285,
+     "entropy": 0.1504
+    },
+    {
+     "step": 100,
+     "regret": 0.028,
+     "entropy": 0.0916
+    },
+    {
+     "step": 200,
+     "regret": 0.028,
+     "entropy": 0.1349
+    },
+    {
+     "step": 300,
+     "regret": 0.012,
+     "entropy": 0.1547
+    },
+    {
+     "step": 400,
+     "regret": 0.0119,
+     "entropy": 0.1509
+    },
+    {
+     "step": 500,
+     "regret": 0.0135,
+     "entropy": 0.1582
+    },
+    {
+     "step": 600,
+     "regret": 0.00907,
+     "entropy": 0.1878
+    }
+   ]
+  },
+  "grpo_kl0.05": {
+   "settings": "GRPO + KL to the base model 0.05, lr 1e-4",
+   "round": 2,
+   "evals": {
+    "0": {
+     "captured": [
+      -0.505,
+      -0.524,
+      -0.607
+     ],
+     "exploitability": [
+      2.342,
+      2.259,
+      2.076
+     ]
+    },
+    "200": {
+     "captured": [
+      0.142,
+      0.127,
+      0.109
+     ],
+     "exploitability": [
+      2.367,
+      2.452,
+      2.535
+     ]
+    },
+    "400": {
+     "captured": [
+      0.241,
+      0.338,
+      0.38
+     ],
+     "exploitability": [
+      2.659,
+      2.741,
+      2.405
+     ]
+    },
+    "600": {
+     "captured": [
+      0.266,
+      0.328,
+      0.343
+     ],
+     "exploitability": [
+      2.092,
+      1.779,
+      1.848
+     ]
+    }
+   },
+   "training": [
+    {
+     "step": 1,
+     "regret": 0.051,
+     "entropy": 0.4097
+    },
+    {
+     "step": 50,
+     "regret": 0.0373,
+     "entropy": 0.00875
+    },
+    {
+     "step": 100,
+     "regret": 0.0536,
+     "entropy": 0.00619
+    },
+    {
+     "step": 200,
+     "regret": 0.0283,
+     "entropy": 0.00211
+    },
+    {
+     "step": 300,
+     "regret": 0.0578,
+     "entropy": 0.2766
+    },
+    {
+     "step": 400,
+     "regret": 0.0193,
+     "entropy": 0.032
+    },
+    {
+     "step": 500,
+     "regret": 0.0273,
+     "entropy": 0.0473
+    },
+    {
+     "step": 600,
+     "regret": 0.0279,
+     "entropy": 0.0317
+    }
+   ]
+  }
+ }
+}
