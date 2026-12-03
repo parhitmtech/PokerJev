@@ -51,8 +51,8 @@ in five phases:
     the opponent's history.
   - Both needed an explicit answer to the policy collapsing to certainty: an entropy bonus, and on the river,
     values normalized per decision.
-  - `LLMPlayer.decide(state, history)` plays with a trained adapter (below): 79 ms per decision on an A100, 7.8 GB
-    with 4-bit weights.
+  - `LLMPlayer.decide(state, history)` plays with a trained adapter (below): 79 ms per decision on an A100 in bfloat16;
+    with 4-bit weights it fits in 7.8 GB, at 194 ms and 84% of the gap (details in the report).
   - On the Hugging Face Hub: the model, [parhitm/pokerjev-qwen3-8b-river](https://huggingface.co/parhitm/pokerjev-qwen3-8b-river), and the 110k solver-graded
     decisions, [parhitm/pokerjev-river-spots](https://huggingface.co/datasets/parhitm/pokerjev-river-spots).
   - [docs/PHASE4_REPORT.md](docs/PHASE4_REPORT.md)
