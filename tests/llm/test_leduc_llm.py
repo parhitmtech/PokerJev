@@ -131,3 +131,20 @@ def test_kl_gradient_is_finite_with_illegal_actions_regression():
     kl.backward()
     assert torch.isfinite(kl) and kl >= 0
     assert torch.isfinite(logits.grad).all()
+
+
+def test_grpo_without_std_weights_decisions_by_their_stakes():
+    logp = torch.log_softmax(torch.zeros(2, 3), -1).requires_grad_()
+    values = torch.tensor([[0.0, 0.001, 0.0], [0.0, 5.0, 0.0]])
+    grads = {}
+    for norm in (True, False):
+        logp.grad = None
+        grpo_loss(logp, values, 64, torch.Generator().manual_seed(0), normalize_std=norm).backward()
+        grads[norm] = logp.grad[:, 1].abs()
+    assert grads[True][1] / grads[True][0] < 2  # normalized: both decisions pushed about equally
+    assert grads[False][1] / grads[False][0] > 1000  # unnormalized: in proportion to the stakes
+    from pokerjev.llm.losses import entropy
+
+    legal = torch.tensor([[True, True, False]])
+    h = entropy(torch.log_softmax(torch.zeros(1, 3).masked_fill(~legal, float("-inf")), -1), legal)
+    assert torch.allclose(h, torch.log(torch.tensor([2.0])))

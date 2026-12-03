@@ -3,6 +3,8 @@
 * ``grpo``: Group Relative Policy Optimization as used for LLM post-training. For each decision, sample a group of
   ``G`` answers from the current policy, score each by its action's value, and push up the log-probability of each
   answer by its group-normalized advantage ``(r - mean r) / std r``. No value network; the group is the baseline.
+  ``normalize_std=False`` keeps ``r - mean r`` (as in Dr. GRPO): dividing by the group's spread gives a decision
+  where the actions differ by 0.001 chips the same push as one where they differ by 5.
 * ``exact``: the expectation GRPO estimates, computed outright, since every action's value is known:
   ``-sum_a pi(a) (Q(a) - mean_legal Q)``. Same optimum (for each decision, the best action under the posterior),
   no sampling noise, but no per-decision scale normalization either.
@@ -18,12 +20,13 @@ ESTIMATORS = ("grpo", "exact")
 
 
 def grpo_loss(logp: torch.Tensor, values: torch.Tensor, group: int, generator: torch.Generator | None = None,
-              eps: float = 1e-4) -> torch.Tensor:
+              eps: float = 1e-4, normalize_std: bool = True) -> torch.Tensor:
     probs = logp.detach().exp().float().cpu()
     actions = torch.multinomial(probs, group, replacement=True, generator=generator).to(logp.device)  # [Q, G]
     rewards = values.to(logp.device).gather(1, actions)
     std = rewards.std(1, keepdim=True, unbiased=False)
-    advantage = torch.where(std > eps, (rewards - rewards.mean(1, keepdim=True)) / (std + eps), 0.0)
+    centred = rewards - rewards.mean(1, keepdim=True)
+    advantage = torch.where(std > eps, centred / (std + eps), 0.0) if normalize_std else centred
     return -(advantage * logp.gather(1, actions)).mean()
 
 
@@ -39,6 +42,14 @@ def regret(logp: torch.Tensor, values: torch.Tensor, legal: torch.Tensor) -> tor
     values, legal = values.to(logp.device), legal.to(logp.device)
     best = values.masked_fill(~legal, float("-inf")).amax(-1)
     return best - (logp.detach().exp() * values.masked_fill(~legal, 0.0)).sum(-1)
+
+
+def entropy(logp: torch.Tensor, legal: torch.Tensor) -> torch.Tensor:
+    """Per decision: the policy's entropy over the legal actions (nats). A fall to near zero early in training is
+    the policy collapsing before it has learned which actions are good."""
+    legal = legal.to(logp.device)
+    lp = logp.detach().masked_fill(~legal, 0.0)
+    return -(lp.exp() * lp).masked_fill(~legal, 0.0).sum(-1)
 
 
 def kl_to_reference(logp: torch.Tensor, ref_logp: torch.Tensor, legal: torch.Tensor) -> torch.Tensor:

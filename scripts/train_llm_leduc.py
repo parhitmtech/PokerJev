@@ -22,7 +22,7 @@ from pathlib import Path
 import torch
 
 from pokerjev.llm.leduc_data import sample_examples
-from pokerjev.llm.losses import ESTIMATORS, exact_loss, grpo_loss, kl_to_reference, regret
+from pokerjev.llm.losses import ESTIMATORS, entropy, exact_loss, grpo_loss, kl_to_reference, regret
 from pokerjev.llm.policy import ChatCodec, LeducLLM
 from pokerjev.opponents import population as pop
 from pokerjev.opponents.evaluation import ARCHETYPES, evaluation_styles, summarize
@@ -37,6 +37,7 @@ def main():
     ap.add_argument("--adapter", type=Path, help="start from (or, with --steps 0, evaluate) a saved LoRA adapter")
     ap.add_argument("--estimator", choices=ESTIMATORS, default="grpo")
     ap.add_argument("--group", type=int, default=8, help="GRPO: answers sampled per decision")
+    ap.add_argument("--no-std", action="store_true", help="GRPO: do not divide advantages by the group's std")
     ap.add_argument("--kl", type=float, default=0.0, help="weight of KL(policy || base model)")
     ap.add_argument("--steps", type=int, default=600)
     ap.add_argument("--episodes", type=int, default=8, help="opponents (histories) per step")
@@ -108,13 +109,13 @@ def main():
     model.train()
     for step in range(1, args.steps + 1):
         examples = sample_examples(args.episodes, args.max_hands, args.queries, gen)
-        total, regrets, kls, tokens = 0.0, [], [], 0
+        total, regrets, entropies, kls, tokens = 0.0, [], [], [], 0
         for ex in examples:
             prefix = llm.prefix_ids(ex.hands, ex.indices)
             tokens += len(prefix)
             logp = llm.log_policy(prefix, ex.queries)
             if args.estimator == "grpo":
-                loss = grpo_loss(logp, ex.values, args.group, gen)
+                loss = grpo_loss(logp, ex.values, args.group, gen, normalize_std=not args.no_std)
             else:
                 loss = exact_loss(logp, ex.values, ex.legal)
             if args.kl:
@@ -126,11 +127,13 @@ def main():
             (loss / len(examples)).backward()
             total += loss.item() / len(examples)
             regrets.append(regret(logp, ex.values, ex.legal).mean().item())
+            entropies.append(entropy(logp, ex.legal).mean().item())
         torch.nn.utils.clip_grad_norm_(trainable, 1.0)
         opt.step()
         opt.zero_grad(set_to_none=True)
         sched.step()
-        rec = {"step": step, "loss": total, "regret": sum(regrets) / len(regrets), "lr": sched.get_last_lr()[0],
+        rec = {"step": step, "loss": total, "regret": sum(regrets) / len(regrets),
+               "entropy": sum(entropies) / len(entropies), "lr": sched.get_last_lr()[0],
                "prefix_tokens": tokens / len(examples), "seconds": time.perf_counter() - start}
         if kls:
             rec["kl"] = sum(kls) / len(kls)
